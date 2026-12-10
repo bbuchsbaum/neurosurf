@@ -21,7 +21,8 @@ Imports:
     rgl,
     assertthat,
     digest,
-    neuroim2 (>= 0.19.1),
+    neuroim2 (>= 0.19.2.9000),
+    xml2,
     colorplane,
     FNN,
     readr,
@@ -53,6 +54,7 @@ Collate:
     'ROI.R'
     'RcppExports.R'
     'Searchlight.R'
+    'cifti_surface.R'
     'curv.R'
     'example_helpers.R'
     'fetch_surfaces.R'
@@ -101,3 +103,4 @@ BugReports: https://github.com/bbuchsbaum/neurosurf/issues
 VignetteBuilder: knitr
 Encoding: UTF-8
 Config/Needs/website: albersdown
+Remotes: bbuchsbaum/neuroim2@9b95de210498a4e9cd2f0d272b185a417d6bf7fb
