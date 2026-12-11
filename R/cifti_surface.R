@@ -12,8 +12,8 @@
 #' vertex count, it must equal the mesh count. A recorded left/right mesh
 #' hemisphere must also match `hemi`.
 #'
-#' @param x A [neuroim2::CiftiImage] returned by [neuroim2::read_cifti()].
-#' @param hemi One of `"left"` or `"right"` (short forms `"lh"` and `"rh"`
+#' @param x A [neuroim2::CiftiImage-class] returned by [neuroim2::read_cifti()].
+#' @param hemi One of `"left"` or `"right"` (short forms `"L"`, `"R"`, `"lh"` and `"rh"`
 #'   are accepted).
 #' @param mesh A [SurfaceGeometry] for the requested hemisphere.
 #' @param maps Optional one-based CIFTI measurement indices, forwarded to
@@ -82,13 +82,10 @@ as_surface_vector <- function(x, hemi, mesh, maps = NULL) {
   if (!is.character(hemi) || length(hemi) != 1L || is.na(hemi) || !nzchar(hemi)) {
     stop(field, " must be one non-empty hemisphere identifier.", call. = FALSE)
   }
-  key <- toupper(gsub("[^A-Za-z]", "", hemi))
-  if (key %in% c("LEFT", "LH", "CORTEXLEFT", "CIFTISTRUCTURECORTEXLEFT")) {
-    return("LEFT")
-  }
-  if (key %in% c("RIGHT", "RH", "CORTEXRIGHT", "CIFTISTRUCTURECORTEXRIGHT")) {
-    return("RIGHT")
-  }
+  key <- toupper(gsub("[[:space:]_-]", "", hemi))
+  # CIFTI and GIFTI may qualify the side with a cortical structure name.
+  side <- .hemisphere_side(sub("^(CIFTISTRUCTURE)?CORTEX", "", key))
+  if (!is.na(side)) return(toupper(side))
   if (allow_unknown && key %in% c("UNKNOWN", "UNSPECIFIED")) return(NULL)
   if (allow_unknown) {
     stop(field, " must identify the left or right hemisphere or be unknown.",

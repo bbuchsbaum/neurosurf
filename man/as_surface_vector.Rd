@@ -7,25 +7,25 @@
 as_surface_vector(x, hemi, mesh, maps = NULL)
 }
 \arguments{
-\item{x}{A [neuroim2::CiftiImage] returned by [neuroim2::read_cifti()].}
+\item{x}{A \link[neuroim2:CiftiImage-class]{neuroim2::CiftiImage} returned by \code{\link[neuroim2:read_cifti]{neuroim2::read_cifti()}}.}
 
-\item{hemi}{One of `"left"` or `"right"` (short forms `"lh"` and `"rh"`
+\item{hemi}{One of \code{"left"} or \code{"right"} (short forms \code{"L"}, \code{"R"}, \code{"lh"} and \code{"rh"}
 are accepted).}
 
-\item{mesh}{A [SurfaceGeometry] for the requested hemisphere.}
+\item{mesh}{A \link{SurfaceGeometry} for the requested hemisphere.}
 
 \item{maps}{Optional one-based CIFTI measurement indices, forwarded to
-[neuroim2::cifti_values()]. `NULL` selects every measurement.}
+\code{\link[neuroim2:read_cifti]{neuroim2::cifti_values()}}. \code{NULL} selects every measurement.}
 }
 \value{
-A [NeuroSurfaceVector]. Its rows are in one-based `mesh` node order;
-  its columns are the selected CIFTI measurements.
+A \link{NeuroSurfaceVector}. Its rows are in one-based \code{mesh} node order;
+its columns are the selected CIFTI measurements.
 }
 \description{
 Converts samples for one CIFTI cortical hemisphere into a
-[NeuroSurfaceVector]. CIFTI vertex indices are file-native and zero-based;
-the returned `indices` are the corresponding one-based mesh-node indices.
-Data are stored in mesh-node order, with `NA` at vertices not sampled by the
+\link{NeuroSurfaceVector}. CIFTI vertex indices are file-native and zero-based;
+the returned \code{indices} are the corresponding one-based mesh-node indices.
+Data are stored in mesh-node order, with \code{NA} at vertices not sampled by the
 CIFTI image.
 }
 \details{
@@ -33,7 +33,7 @@ The CIFTI surface model identifies vertex numbers, but it does not establish
 a spatial registration. The caller must supply the matching mesh in the same
 vertex numbering and registration. When the CIFTI model records a total
 vertex count, it must equal the mesh count. A recorded left/right mesh
-hemisphere must also match `hemi`.
+hemisphere must also match \code{hemi}.
 }
 \examples{
 \dontrun{
