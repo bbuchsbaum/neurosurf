@@ -67,21 +67,17 @@ jobs:
           stopifnot(all(c("read_cifti", "cifti_axes", "surface_values") %in%
                         getNamespaceExports("neuroim2")))
 
-      # The 159 headless shell times out on the real montage PNG on macOS and Linux.
-      - name: Install full Chrome for Testing for snapshot tests
-        uses: browser-actions/setup-chrome@v1
-        id: snapshot-chrome
-        with:
-          chrome-version: '159.0.8154.59'
-          install-dependencies: true
-
-      - name: Select the snapshot browser
+      - name: Provision the tested browser for montage snapshots
         shell: Rscript {0}
-        env:
-          CHROME_PATH: ${{ steps.snapshot-chrome.outputs.chrome-path }}
         run: |
-          browser <- Sys.getenv("CHROME_PATH")
-          stopifnot(file.exists(browser))
+          # Chromote's real PNG test is sensitive to the shell version and platform.
+          version <- switch(Sys.getenv("RUNNER_OS"),
+                            Linux = "158.0.8127.107",
+                            macOS = "158.0.8127.18",
+                            Windows = "159.0.8154.59")
+          browser <- chromote::chrome_versions_add(version, binary = "chrome-headless-shell")
+          stopifnot(length(browser) == 1L, file.exists(browser))
+          message("Snapshot browser: ", browser)
           cat(paste0("CHROMOTE_CHROME=", browser, "\n"),
               file = Sys.getenv("GITHUB_ENV"), append = TRUE)
 
