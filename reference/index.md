@@ -259,6 +259,9 @@ Catch-all index to include any remaining topics.
 - [`as.vector(`*`<NeuroSurface>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/as.vector-methods.md)
   : Convert Surface Data to Vector
 
+- [`as_surface_vector()`](https://bbuchsbaum.github.io/neurosurf/reference/as_surface_vector.md)
+  : Map CIFTI cortex samples onto a surface mesh
+
 - [`clear_geodesic_cache()`](https://bbuchsbaum.github.io/neurosurf/reference/clear_geodesic_cache.md)
   : Clear geodesic cache
 
