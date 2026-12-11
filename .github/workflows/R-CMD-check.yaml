@@ -67,34 +67,21 @@ jobs:
           stopifnot(all(c("read_cifti", "cifti_axes", "surface_values") %in%
                         getNamespaceExports("neuroim2")))
 
-      # The macOS headless shell times out on the real rgl montage PNG.
-      - name: Install full Chrome for Testing on macOS
-        if: runner.os == 'macOS'
+      # The 159 headless shell times out on the real montage PNG on macOS and Linux.
+      - name: Install full Chrome for Testing for snapshot tests
         uses: browser-actions/setup-chrome@v1
-        id: mac-chrome
+        id: snapshot-chrome
         with:
           chrome-version: '159.0.8154.59'
+          install-dependencies: true
 
-      - name: Select the macOS snapshot browser
-        if: runner.os == 'macOS'
-        env:
-          CHROME_PATH: ${{ steps.mac-chrome.outputs.chrome-path }}
-        run: |
-          test -x "$CHROME_PATH"
-          "$CHROME_PATH" --version
-          echo "CHROMOTE_CHROME=$CHROME_PATH" >> "$GITHUB_ENV"
-
-      - name: Provision a managed headless browser for snapshot tests
-        if: runner.os != 'macOS'
+      - name: Select the snapshot browser
         shell: Rscript {0}
+        env:
+          CHROME_PATH: ${{ steps.snapshot-chrome.outputs.chrome-path }}
         run: |
-          channels <- jsonlite::fromJSON(
-            "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
-          )
-          stable <- channels$channels$Stable$version
-          browser <- chromote::chrome_versions_add(stable, binary = "chrome-headless-shell")
-          stopifnot(length(browser) == 1L, file.exists(browser))
-          message("Snapshot tests use Chrome for Testing Stable ", stable)
+          browser <- Sys.getenv("CHROME_PATH")
+          stopifnot(file.exists(browser))
           cat(paste0("CHROMOTE_CHROME=", browser, "\n"),
               file = Sys.getenv("GITHUB_ENV"), append = TRUE)
 
