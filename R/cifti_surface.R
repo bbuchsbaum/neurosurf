@@ -12,15 +12,20 @@
 #' vertex count, it must equal the mesh count. A recorded left/right mesh
 #' hemisphere must also match `hemi`.
 #'
-#' @param x A [neuroim2::CiftiImage-class] returned by [neuroim2::read_cifti()].
+#' This adapter requires a version of neuroim2 that exports `read_cifti()`,
+#' `cifti_axes()` and `surface_values()`. The reader is available from the
+#' [neuroim2 R-universe repository](https://bbuchsbaum.r-universe.dev/neuroim2).
+#' To install it, run
+#' `install.packages("neuroim2", repos = c("https://bbuchsbaum.r-universe.dev", "https://cloud.r-project.org"))`.
+#'
+#' @param x A `CiftiImage` returned by `neuroim2::read_cifti()`.
 #' @param hemi One of `"left"` or `"right"` (short forms `"L"`, `"R"`, `"lh"` and `"rh"`
 #'   are accepted).
 #' @param mesh A [SurfaceGeometry] for the requested hemisphere.
 #' @param maps Optional one-based CIFTI measurement indices, forwarded to
-#'   [neuroim2::cifti_values()]. `NULL` selects every measurement.
+#'   `neuroim2::cifti_values()`. `NULL` selects every measurement.
 #' @return A [NeuroSurfaceVector]. Its rows are in one-based `mesh` node order;
 #'   its columns are the selected CIFTI measurements.
-#' @import xml2
 #' @examples
 #' \dontrun{
 #' x <- neuroim2::read_cifti("contrast.dscalar.nii")
@@ -28,6 +33,12 @@
 #' }
 #' @export
 as_surface_vector <- function(x, hemi, mesh, maps = NULL) {
+  if (!all(c("cifti_axes", "surface_values") %in% getNamespaceExports("neuroim2"))) {
+    stop("CIFTI support requires neuroim2 with cifti_axes() and surface_values(). ",
+         "See ?as_surface_vector for installation instructions.", call. = FALSE)
+  }
+  cifti_axes <- getExportedValue("neuroim2", "cifti_axes")
+  surface_values <- getExportedValue("neuroim2", "surface_values")
   if (!methods::is(x, "CiftiImage")) {
     stop("x must be a neuroim2 CiftiImage.", call. = FALSE)
   }
@@ -43,7 +54,7 @@ as_surface_vector <- function(x, hemi, mesh, maps = NULL) {
          call. = FALSE)
   }
 
-  axes <- neuroim2::cifti_axes(x)
+  axes <- cifti_axes(x)
   structure <- paste0("CIFTI_STRUCTURE_CORTEX_", toupper(hemisphere))
   models <- axes$brain_models$models
   matches <- vapply(models, function(model) {
@@ -64,7 +75,7 @@ as_surface_vector <- function(x, hemi, mesh, maps = NULL) {
          call. = FALSE)
   }
   indices <- as.integer(model$indices + 1L)
-  data <- t(neuroim2::surface_values(x, tolower(hemisphere), maps = maps))
+  data <- t(surface_values(x, tolower(hemisphere), maps = maps))
   if (nrow(data) != node_count) {
     stop("CIFTI surface vertex count does not match mesh node count.",
          call. = FALSE)

@@ -7,7 +7,7 @@
 as_surface_vector(x, hemi, mesh, maps = NULL)
 }
 \arguments{
-\item{x}{A \link[neuroim2:CiftiImage-class]{neuroim2::CiftiImage} returned by \code{\link[neuroim2:read_cifti]{neuroim2::read_cifti()}}.}
+\item{x}{A \code{CiftiImage} returned by \code{neuroim2::read_cifti()}.}
 
 \item{hemi}{One of \code{"left"} or \code{"right"} (short forms \code{"L"}, \code{"R"}, \code{"lh"} and \code{"rh"}
 are accepted).}
@@ -15,7 +15,7 @@ are accepted).}
 \item{mesh}{A \link{SurfaceGeometry} for the requested hemisphere.}
 
 \item{maps}{Optional one-based CIFTI measurement indices, forwarded to
-\code{\link[neuroim2:read_cifti]{neuroim2::cifti_values()}}. \code{NULL} selects every measurement.}
+\code{neuroim2::cifti_values()}. \code{NULL} selects every measurement.}
 }
 \value{
 A \link{NeuroSurfaceVector}. Its rows are in one-based \code{mesh} node order;
@@ -34,6 +34,12 @@ a spatial registration. The caller must supply the matching mesh in the same
 vertex numbering and registration. When the CIFTI model records a total
 vertex count, it must equal the mesh count. A recorded left/right mesh
 hemisphere must also match \code{hemi}.
+
+This adapter requires a version of neuroim2 that exports \code{read_cifti()},
+\code{cifti_axes()} and \code{surface_values()}. The reader is available from the
+\href{https://bbuchsbaum.r-universe.dev/neuroim2}{neuroim2 R-universe repository}.
+To install it, run
+\code{install.packages("neuroim2", repos = c("https://bbuchsbaum.r-universe.dev", "https://cloud.r-project.org"))}.
 }
 \examples{
 \dontrun{

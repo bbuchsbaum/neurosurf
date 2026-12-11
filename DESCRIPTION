@@ -21,8 +21,7 @@ Imports:
     rgl,
     assertthat,
     digest,
-    neuroim2 (>= 0.19.2.9000),
-    xml2,
+    neuroim2 (>= 0.19.1),
     colorplane,
     FNN,
     readr,
@@ -98,11 +97,11 @@ Suggests:
     viridisLite,
     albersdown,
     ragg,
-    systemfonts
+    systemfonts,
+    xml2
 URL: https://bbuchsbaum.github.io/neurosurf/,
     https://github.com/bbuchsbaum/neurosurf
 BugReports: https://github.com/bbuchsbaum/neurosurf/issues
 VignetteBuilder: knitr
 Encoding: UTF-8
 Config/Needs/website: albersdown
-Remotes: bbuchsbaum/neuroim2@9b95de210498a4e9cd2f0d272b185a417d6bf7fb

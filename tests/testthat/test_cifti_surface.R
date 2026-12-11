@@ -7,9 +7,24 @@ cifti_mesh <- function(hemi, n = 6L) {
   SurfaceGeometry(vertices, faces, hemi)
 }
 
-cifti_fixture <- function(name) {
-  neuroim2::read_cifti(test_path("fixtures", "cifti", name))
+cifti_test_image <- function(path) {
+  skip_if_not("surface_values" %in% getNamespaceExports("neuroim2"),
+              "Installed neuroim2 has no CIFTI surface reader")
+  read_cifti <- getExportedValue("neuroim2", "read_cifti")
+  read_cifti(path)
 }
+
+cifti_fixture <- function(name) {
+  cifti_test_image(test_path("fixtures", "cifti", name))
+}
+
+test_that("the adapter explains the reader requirement for older neuroim2", {
+  if ("surface_values" %in% getNamespaceExports("neuroim2")) {
+    expect_error(as_surface_vector(NULL, "left", NULL), "must be a neuroim2 CiftiImage")
+  } else {
+    expect_error(as_surface_vector(NULL, "left", NULL), "CIFTI support requires neuroim2")
+  }
+})
 
 test_that("scalar maps preserve sparse node indices, names and map selections", {
   x <- cifti_fixture("two-map.dscalar.nii")
@@ -74,7 +89,7 @@ test_that("Conte69 reference maps agree with NiBabel on the supplied meshes", {
   # and point this variable at its cifti-2_test_data directory.
   directory <- Sys.getenv("NEUROSURF_CIFTI_TEST_DATA")
   skip_if(!nzchar(directory), "Public Conte69 fixture directory not configured")
-  image <- neuroim2::read_cifti(file.path(
+  image <- cifti_test_image(file.path(
     directory, "Conte69.MyelinAndCorrThickness.32k_fs_LR.dscalar.nii"
   ))
 
