@@ -57,13 +57,40 @@ jobs:
           extra-packages: any::rcmdcheck
           needs: check
 
+      - name: Install and verify the published neuroim2 CIFTI reader
+        if: matrix.config.r == 'release'
+        shell: Rscript {0}
+        run: |
+          if (packageVersion("neuroim2") < "0.19.2.9000") {
+            install.packages("neuroim2", repos = "https://bbuchsbaum.r-universe.dev",
+                             dependencies = FALSE)
+          }
+          stopifnot(all(c("read_cifti", "cifti_axes", "surface_values") %in%
+                        getNamespaceExports("neuroim2")))
+
       - name: Provision a managed headless browser for snapshot tests
         shell: Rscript {0}
         run: |
-          chromote::chrome_versions_add("latest-stable", binary = "chrome-headless-shell")
-          browser <- chromote::chrome_versions_path("latest", binary = "chrome-headless-shell")
+          channels <- jsonlite::fromJSON(
+            "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
+          )
+          stable <- channels$channels$Stable$version
+          browser <- chromote::chrome_versions_add(stable, binary = "chrome-headless-shell")
+          stopifnot(length(browser) == 1L, file.exists(browser))
+          message("Snapshot tests use Chrome for Testing Stable ", stable)
           cat(paste0("CHROMOTE_CHROME=", browser, "\n"),
               file = Sys.getenv("GITHUB_ENV"), append = TRUE)
+
+      - name: Prepare the public Conte69 CIFTI integration fixture
+        if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --max-time 120 \
+            https://www.nitrc.org/frs/download.php/8541/cifti-2_test_data-1.2.zip -o conte69.zip
+          echo "6daae5682977bc9926b9d71cd714457465388beb373d749f93bafd109cb3fc59  conte69.zip" | sha256sum --check
+          unzip -q conte69.zip 'cifti-2_test_data/Conte69.*.inflated.32k_fs_LR.surf.gii' \
+            'cifti-2_test_data/Conte69.MyelinAndCorrThickness.32k_fs_LR.dscalar.nii'
+          echo "NEUROSURF_CIFTI_TEST_DATA=$RUNNER_TEMP/cifti-2_test_data" >> "$GITHUB_ENV"
 
       - uses: r-lib/actions/check-r-package@v2
         if: matrix.config.os != 'ubuntu-latest' || matrix.config.r != 'release'
@@ -71,16 +98,22 @@ jobs:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
 
-      - name: Build and audit the CRAN source tarball
+      - name: Build the CRAN source tarball
+        id: build_source
+        if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
+        shell: bash
+        run: R CMD build . --no-manual
+
+      - name: Audit the CRAN source tarball
         if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
         shell: bash
         run: |
-          R CMD build . --no-manual
           python3 tools/check-cran-payload.py neurosurf_*.tar.gz > cran-payload.json
           cat cran-payload.json
 
-      - name: Check the audited source tarball
-        if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
+      - name: Check the built source tarball
+        # Report package tests even when the separately enforced release audit fails.
+        if: ${{ !cancelled() && steps.build_source.outcome == 'success' }}
         shell: Rscript {0}
         run: |
           source_tarball <- list.files(pattern = "^neurosurf_.*[.]tar[.]gz$")
