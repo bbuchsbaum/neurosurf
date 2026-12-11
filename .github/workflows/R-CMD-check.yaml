@@ -71,8 +71,13 @@ jobs:
       - name: Provision a managed headless browser for snapshot tests
         shell: Rscript {0}
         run: |
-          chromote::chrome_versions_add("latest-stable", binary = "chrome-headless-shell")
-          browser <- chromote::chrome_versions_path("latest", binary = "chrome-headless-shell")
+          channels <- jsonlite::fromJSON(
+            "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
+          )
+          stable <- channels$channels$Stable$version
+          browser <- chromote::chrome_versions_add(stable, binary = "chrome-headless-shell")
+          stopifnot(length(browser) == 1L, file.exists(browser))
+          message("Snapshot tests use Chrome for Testing Stable ", stable)
           cat(paste0("CHROMOTE_CHROME=", browser, "\n"),
               file = Sys.getenv("GITHUB_ENV"), append = TRUE)
 
