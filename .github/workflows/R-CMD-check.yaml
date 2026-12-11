@@ -82,16 +82,22 @@ jobs:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
 
-      - name: Build and audit the CRAN source tarball
+      - name: Build the CRAN source tarball
+        id: build_source
+        if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
+        shell: bash
+        run: R CMD build . --no-manual
+
+      - name: Audit the CRAN source tarball
         if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
         shell: bash
         run: |
-          R CMD build . --no-manual
           python3 tools/check-cran-payload.py neurosurf_*.tar.gz > cran-payload.json
           cat cran-payload.json
 
-      - name: Check the audited source tarball
-        if: matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release'
+      - name: Check the built source tarball
+        # Report package tests even when the separately enforced release audit fails.
+        if: ${{ !cancelled() && steps.build_source.outcome == 'success' }}
         shell: Rscript {0}
         run: |
           source_tarball <- list.files(pattern = "^neurosurf_.*[.]tar[.]gz$")
