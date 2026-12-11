@@ -68,3 +68,43 @@ test_that("qualified cortical names and unspecified mesh sides are supported", {
   }
   expect_error(as_surface_vector(x, "unknown", cifti_mesh("lh")), "hemi")
 })
+
+test_that("Conte69 reference maps agree with NiBabel on the supplied meshes", {
+  # Unpack https://www.nitrc.org/frs/download.php/8541/cifti-2_test_data-1.2.zip
+  # and point this variable at its cifti-2_test_data directory.
+  directory <- Sys.getenv("NEUROSURF_CIFTI_TEST_DATA")
+  skip_if(!nzchar(directory), "Public Conte69 fixture directory not configured")
+  image <- neuroim2::read_cifti(file.path(
+    directory, "Conte69.MyelinAndCorrThickness.32k_fs_LR.dscalar.nii"
+  ))
+
+  # NiBabel 5.3.2 BrainModelAxis.vertex + 1 as little-endian int32, and
+  # image.dataobj values in that brain-model order, map by map, as float64.
+  index_hash <- c(
+    L = "a35aff6fa1532c97d525be95fb7985599c97dd64970c837857870c5097a3d8ce",
+    R = "bff0678f4f7f22968507798c75a5fa2cc4edfef24c8cae01d9d75175c1d3bf3a"
+  )
+  value_hash <- c(
+    L = "5cea52fb75b1e0d94e3bc891beeec2385f0c3b7b7ce21dc58ff9e32d0012a070",
+    R = "be5eb26fb01cec1e5beb06a3b8dc9aa3139c9bd9da0e00e5780a5c1c37163668"
+  )
+  sha256_le <- function(x, size) {
+    bytes <- writeBin(x, raw(), size = size, endian = "little")
+    digest::digest(bytes, algo = "sha256", serialize = FALSE)
+  }
+  for (side in c("L", "R")) {
+    mesh <- read_surf_geometry(file.path(
+      directory, sprintf("Conte69.%s.inflated.32k_fs_LR.surf.gii", side)
+    ))
+    surface <- as_surface_vector(image, side, mesh)
+    nodes <- indices(surface)
+    data <- as.matrix(surface)
+    expect_identical(dim(data), c(32492L, 2L))
+    expect_identical(colnames(data), c("MyelinMap_BC_decurv", "corrThickness"))
+    expect_identical(sha256_le(nodes, 4L), index_hash[[side]])
+    expect_identical(sha256_le(as.numeric(data[nodes, ]), 8L), value_hash[[side]])
+    expect_true(all(is.na(data[-nodes, ])))
+    opposite <- if (side == "L") "R" else "L"
+    expect_error(as_surface_vector(image, opposite, mesh), "does not match")
+  }
+})
