@@ -54,30 +54,30 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          # Test the reviewed reader on release R; old-release and devel use CRAN.
+          extra-packages: |
+            any::rcmdcheck
+            ${{ matrix.config.r == 'release' && 'bbuchsbaum/neuroim2@900ef8073e0d6ebb3b8281443fab0b0787943354' || '' }}
           needs: check
 
-      - name: Install and verify the published neuroim2 CIFTI reader
+      - name: Verify the CIFTI reader before testing
         if: matrix.config.r == 'release'
         shell: Rscript {0}
         run: |
-          if (packageVersion("neuroim2") < "0.19.2.9000") {
-            install.packages("neuroim2", repos = "https://bbuchsbaum.r-universe.dev",
-                             dependencies = FALSE)
-          }
           stopifnot(all(c("read_cifti", "cifti_axes", "surface_values") %in%
                         getNamespaceExports("neuroim2")))
 
-      - name: Provision a managed headless browser for snapshot tests
+      - name: Provision the tested browser for montage snapshots
         shell: Rscript {0}
         run: |
-          channels <- jsonlite::fromJSON(
-            "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
-          )
-          stable <- channels$channels$Stable$version
-          browser <- chromote::chrome_versions_add(stable, binary = "chrome-headless-shell")
+          # Chromote's real PNG test is sensitive to the shell version and platform.
+          version <- switch(Sys.getenv("RUNNER_OS"),
+                            Linux = "158.0.8127.107",
+                            macOS = "158.0.8127.18",
+                            Windows = "159.0.8154.59")
+          browser <- chromote::chrome_versions_add(version, binary = "chrome-headless-shell")
           stopifnot(length(browser) == 1L, file.exists(browser))
-          message("Snapshot tests use Chrome for Testing Stable ", stable)
+          message("Snapshot browser: ", browser)
           cat(paste0("CHROMOTE_CHROME=", browser, "\n"),
               file = Sys.getenv("GITHUB_ENV"), append = TRUE)
 
