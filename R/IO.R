@@ -1238,6 +1238,20 @@ GIFTISurfaceGeometryMetaInfo <- function(descriptor, header) {
     hemi <- "rh"
   }
 
+  # GIFTI can record the cortical side on the file or its pointset array.
+  key <- "AnatomicalStructurePrimary"
+  file_meta <- header$info$file_meta
+  point_meta <- header$info$data_meta[[id0[1L]]]
+  structures <- c(file_meta[names(file_meta) == key],
+                  point_meta[point_meta[, "names"] == key, "vals"])
+  sides <- c(hemi, c("lh", "rh")[match(structures, c("CortexLeft", "CortexRight"))])
+  known <- unique(sides[!is.na(sides) & sides != "unknown"])
+  if (length(known) > 1L) {
+    stop("GIFTI surface has conflicting hemisphere information: ", bn,
+         call. = FALSE)
+  }
+  if (length(known)) hemi <- known[[1L]]
+
   new("GIFTISurfaceGeometryMetaInfo",
       header_file=header$header_file,
       data_file=header$data_file,

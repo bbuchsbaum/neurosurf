@@ -565,3 +565,22 @@ test_that("file descriptors have consistent encoding slots", {
   expect_equal(neurosurf:::FREESURFER_ASCII_SURFACE_DSET@header_encoding, "text")
   expect_equal(neurosurf:::FREESURFER_ASCII_SURFACE_DSET@data_encoding, "raw")
 })
+
+test_that("GIFTI cortical metadata identifies even an unnamed mesh", {
+  directory <- withr::local_tempdir()
+  read_mesh <- function(structure, where, filename = "anonymous.surf.gii") {
+    doc <- xml2::read_xml(test_path("fixtures", "lh.transform.surf.gii"))
+    meta <- xml2::xml_find_first(doc, where)
+    entry <- xml2::xml_add_child(meta, "MD")
+    xml2::xml_add_child(entry, "Name", "AnatomicalStructurePrimary")
+    xml2::xml_add_child(entry, "Value", structure)
+    path <- file.path(directory, filename)
+    xml2::write_xml(doc, path)
+    read_surf_geometry(path)
+  }
+  pointset <- ".//DataArray[@Intent='NIFTI_INTENT_POINTSET']/MetaData"
+  expect_identical(read_mesh("CortexLeft", pointset)@hemi, "lh")
+  expect_identical(read_mesh("CortexRight", "./MetaData")@hemi, "rh")
+  expect_error(read_mesh("CortexRight", pointset, "lh.white.surf.gii"),
+               "conflicting hemisphere")
+})
