@@ -54,21 +54,38 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          # Test the reviewed reader on release R; old-release and devel use CRAN.
+          extra-packages: |
+            any::rcmdcheck
+            ${{ matrix.config.r == 'release' && 'bbuchsbaum/neuroim2@900ef8073e0d6ebb3b8281443fab0b0787943354' || '' }}
           needs: check
 
-      - name: Install and verify the published neuroim2 CIFTI reader
+      - name: Verify the CIFTI reader before testing
         if: matrix.config.r == 'release'
         shell: Rscript {0}
         run: |
-          if (packageVersion("neuroim2") < "0.19.2.9000") {
-            install.packages("neuroim2", repos = "https://bbuchsbaum.r-universe.dev",
-                             dependencies = FALSE)
-          }
           stopifnot(all(c("read_cifti", "cifti_axes", "surface_values") %in%
                         getNamespaceExports("neuroim2")))
 
+      # The macOS headless shell times out on the real rgl montage PNG.
+      - name: Install full Chrome for Testing on macOS
+        if: runner.os == 'macOS'
+        uses: browser-actions/setup-chrome@v1
+        id: mac-chrome
+        with:
+          chrome-version: '159.0.8154.59'
+
+      - name: Select the macOS snapshot browser
+        if: runner.os == 'macOS'
+        env:
+          CHROME_PATH: ${{ steps.mac-chrome.outputs.chrome-path }}
+        run: |
+          test -x "$CHROME_PATH"
+          "$CHROME_PATH" --version
+          echo "CHROMOTE_CHROME=$CHROME_PATH" >> "$GITHUB_ENV"
+
       - name: Provision a managed headless browser for snapshot tests
+        if: runner.os != 'macOS'
         shell: Rscript {0}
         run: |
           channels <- jsonlite::fromJSON(
