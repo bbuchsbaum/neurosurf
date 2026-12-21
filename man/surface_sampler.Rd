@@ -36,11 +36,11 @@ Options are:
 \item "normal_line": samples along the vertex normal centred on the midpoint, spanning \code{radius} in both directions (or using \code{depth} offsets).
 }}
 
-\item{n_samples}{Number of samples per vertex for \code{sampling != "midpoint"} when \code{depth} is not supplied.}
+\item{n_samples}{Number of samples per vertex for \code{sampling != "midpoint"} when \code{depth} is not supplied. A single sample is placed at the midpoint.}
 
 \item{depth}{Optional numeric vector controlling sampling positions; interpreted as fractions of thickness (for "thickness") or multiples of \code{radius} (for "normal_line").}
 
-\item{radius}{Radius (in voxel units) for normal-line sampling when
+\item{radius}{Radius (in world units, normally mm) for normal-line sampling when
 \code{sampling = "normal_line"}; also used as the distance scale when
 interpreting \code{depth} offsets for that mode.}
 

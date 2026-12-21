@@ -16,7 +16,8 @@ apply_surface_sampler(
 \item{sampler}{A sampler object returned by \code{surface_sampler()}.}
 
 \item{vol}{A \code{NeuroVol} with the same grid as the template used to
-build the sampler.}
+build the sampler. Its missing voxels are skipped and the weights of the
+remaining cached neighbours are renormalised.}
 
 \item{fun}{Aggregation function: "avg", "nn", or "mode".}
 

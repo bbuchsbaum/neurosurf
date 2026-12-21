@@ -61,12 +61,10 @@ get_mode <- function(v) {
     e1[, 1] * e2[, 2] - e1[, 2] * e2[, 1]
   )
 
+  # Sum the (area-weighted) normals of the faces around each vertex.
+  sums <- rowsum(rbind(fn, fn, fn), c(f1, f2, f3))
   vn <- matrix(0, nrow(coords), 3)
-  for (i in seq_len(nrow(faces))) {
-    idx <- faces[i, ]
-    vn[idx, ] <- vn[idx, ] + matrix(rep(fn[i, ], times = 3),
-                                    ncol = 3, byrow = TRUE)
-  }
+  vn[as.integer(rownames(sums)), ] <- sums
 
   lens <- sqrt(rowSums(vn^2))
   keep <- lens > 0
@@ -74,8 +72,36 @@ get_mode <- function(v) {
   vn
 }
 
+#' World coordinates of the white and pial vertices
+#'
+#' Each surface is moved by its own `surf_to_world` transform.
 #' @noRd
 #' @keywords internal
+.ns_ribbon_coords <- function(surf_wm, surf_pial) {
+  wm <- vertices(surf_wm)
+  pial <- vertices(surf_pial)
+  if (nrow(wm) != nrow(pial)) {
+    stop("surf_wm and surf_pial must have the same number of vertices (",
+         nrow(wm), " and ", nrow(pial), ").", call. = FALSE)
+  }
+  wm_xform <- surf_to_world(surf_wm)
+  pial_xform <- surf_to_world(surf_pial)
+  is_identity <- function(x) isTRUE(all.equal(x, diag(4), check.attributes = FALSE))
+  if (is_identity(wm_xform) != is_identity(pial_xform)) {
+    warning("Only one of surf_wm and surf_pial has a non-identity ",
+            "'surf_to_world'. Each surface is moved by its own transform.",
+            call. = FALSE)
+  }
+  list(wm = .ns_apply_affine(wm, wm_xform),
+       pial = .ns_apply_affine(pial, pial_xform))
+}
+
+#' Sample points for each vertex
+#'
+#' @return An `n_vertices x n_samples x 3` array. Attribute "offset" gives each
+#'   sample's distance from the ribbon midpoint, in arbitrary units.
+#' @keywords internal
+#' @noRd
 .ns_make_samples <- function(va, vb, faces,
                              sampling = c("midpoint", "normal_line", "thickness"),
                              n_samples = NULL,
@@ -83,26 +109,31 @@ get_mode <- function(v) {
                              radius = 3) {
   sampling <- match.arg(sampling)
   n_vertices <- nrow(va)
+  if (!is.null(n_samples) &&
+      (!is.numeric(n_samples) || length(n_samples) != 1L ||
+       !is.finite(n_samples) || n_samples < 1 || n_samples != floor(n_samples))) {
+    stop("'n_samples' must be one positive whole number.", call. = FALSE)
+  }
 
   if (sampling == "midpoint") {
     pts <- (va + vb) / 2
-    return(array(pts, dim = c(n_vertices, 1, 3)))
+    return(structure(array(pts, dim = c(n_vertices, 1, 3)), offset = 0))
   }
 
   if (sampling == "thickness") {
     if (!is.null(depth)) {
       frac <- depth
-      n_samples <- length(depth)
     } else {
       n_samples <- if (is.null(n_samples)) 5L else n_samples
-      frac <- seq(0, 1, length.out = n_samples)
+      # A single sample belongs at the midpoint, not on the white surface.
+      frac <- if (n_samples == 1) 0.5 else seq(0, 1, length.out = n_samples)
     }
-    pts <- array(NA_real_, dim = c(n_vertices, n_samples, 3))
+    pts <- array(NA_real_, dim = c(n_vertices, length(frac), 3))
     delta <- vb - va
-    for (i in seq_len(n_samples)) {
+    for (i in seq_along(frac)) {
       pts[, i, ] <- va + frac[i] * delta
     }
-    return(pts)
+    return(structure(pts, offset = abs(frac - 0.5)))
   }
 
   # normal_line
@@ -110,56 +141,53 @@ get_mode <- function(v) {
   n_samples <- if (is.null(n_samples)) 7L else n_samples
   offsets <- if (!is.null(depth)) {
     depth * radius
+  } else if (n_samples == 1) {
+    0
   } else {
     seq(-radius, radius, length.out = n_samples)
   }
 
   normals <- .ns_vertex_normals_coords(base, faces)
-  pts <- array(NA_real_, dim = c(n_vertices, n_samples, 3))
-  for (i in seq_len(n_samples)) {
+  pts <- array(NA_real_, dim = c(n_vertices, length(offsets), 3))
+  for (i in seq_along(offsets)) {
     pts[, i, ] <- base + normals * offsets[i]
   }
-  pts
+  structure(pts, offset = abs(offsets))
 }
 
-#' Sample a volume at world coordinates with explicit voxel interpolation
-#'
-#' neuroim2's continuous grid coordinates use the same 1-based convention as
-#' array indices and \code{index_to_grid()}. Voxel centres therefore already
-#' land on integer array indices before nearest or trilinear interpolation.
-#'
+#' Sample a volume on its native voxel grid
+#' @keywords internal
 #' @noRd
 .ns_sample_volume <- function(vol, coords, interpolation = c("nearest", "linear"),
                               mask = NULL, fill = 0, na_rm = FALSE) {
   interpolation <- match.arg(interpolation)
   grid <- neuroim2::coord_to_grid(vol, coords)
   dims <- dim(vol)[seq_len(3L)]
-  vol_arr <- as.array(vol)
-  mask_arr <- if (is.null(mask)) {
-    array(TRUE, dim = dims)
-  } else {
+  vals <- as.vector(as.array(vol))
+  usable <- is.finite(vals)
+  if (!is.null(mask)) {
     mask_vec <- as.logical(mask[])
     if (length(mask_vec) != prod(dims)) {
       stop("mask must be the same size as vol", call. = FALSE)
     }
-    array(mask_vec, dim = dims)
+    usable <- usable & !is.na(mask_vec) & mask_vec
+  }
+
+  # Linear voxel index, or NA when outside the grid or not usable.
+  voxel <- function(x, y, z) {
+    x[x < 1 | x > dims[1L] | y < 1 | y > dims[2L] | z < 1 | z > dims[3L]] <- NA
+    idx <- x + dims[1L] * ((y - 1) + dims[2L] * (z - 1))
+    idx[!usable[idx]] <- NA
+    idx
   }
 
   n <- nrow(grid)
   value <- rep(fill, n)
-  valid <- rep(FALSE, n)
 
   if (identical(interpolation, "nearest")) {
-    idx <- round(grid)
-    inside <- apply(idx >= 1 & sweep(idx, 2L, dims, `<=`), 1L, all)
-    if (any(inside)) {
-      ii <- idx[inside, , drop = FALSE]
-      vv <- vol_arr[ii]
-      ok <- mask_arr[ii] & is.finite(vv)
-      pos <- which(inside)[ok]
-      value[pos] <- vv[ok]
-      valid[pos] <- TRUE
-    }
+    idx <- voxel(round(grid[, 1L]), round(grid[, 2L]), round(grid[, 3L]))
+    valid <- !is.na(idx)
+    value[valid] <- vals[idx[valid]]
     return(list(value = value, valid = valid))
   }
 
@@ -170,88 +198,226 @@ get_mode <- function(v) {
   invalid_weight <- logical(n)
 
   for (dx in 0:1) for (dy in 0:1) for (dz in 0:1) {
-    corner <- lower + matrix(c(dx, dy, dz), nrow = n, ncol = 3L,
-                             byrow = TRUE)
     weight <- (if (dx == 0L) 1 - frac[, 1L] else frac[, 1L]) *
       (if (dy == 0L) 1 - frac[, 2L] else frac[, 2L]) *
       (if (dz == 0L) 1 - frac[, 3L] else frac[, 3L])
     contributes <- weight > sqrt(.Machine$double.eps)
-    inside <- apply(corner >= 1 & sweep(corner, 2L, dims, `<=`), 1L, all)
-    usable <- contributes & inside
-    corner_valid <- rep(FALSE, n)
-
-    if (any(usable)) {
-      cc <- corner[usable, , drop = FALSE]
-      vv <- vol_arr[cc]
-      ok <- mask_arr[cc] & is.finite(vv)
-      pos <- which(usable)[ok]
-      numerator[pos] <- numerator[pos] + weight[pos] * vv[ok]
-      weight_sum[pos] <- weight_sum[pos] + weight[pos]
-      corner_valid[pos] <- TRUE
-    }
-    invalid_weight <- invalid_weight | (contributes & !corner_valid)
+    idx <- voxel(lower[, 1L] + dx, lower[, 2L] + dy, lower[, 3L] + dz)
+    pos <- which(contributes & !is.na(idx))
+    numerator[pos] <- numerator[pos] + weight[pos] * vals[idx[pos]]
+    weight_sum[pos] <- weight_sum[pos] + weight[pos]
+    invalid_weight <- invalid_weight | (contributes & is.na(idx))
   }
 
-  if (isTRUE(na_rm)) {
-    valid <- weight_sum > 0
-  } else {
-    valid <- weight_sum > 0 & !invalid_weight
+  valid <- weight_sum > 0
+  if (!isTRUE(na_rm)) {
+    valid <- valid & !invalid_weight
   }
   value[valid] <- numerator[valid] / weight_sum[valid]
   list(value = value, valid = valid)
 }
 
+#' First entry of each row of `values` with the smallest `score`
+#'
+#' @param keep logical matrix of admissible entries
 #' @noRd
-.ns_aggregate_samples <- function(values, valid, aggregate, fill) {
-  n_vertices <- nrow(values)
-  centre <- (ncol(values) + 1) / 2
-  vapply(seq_len(n_vertices), function(i) {
-    keep <- which(valid[i, ])
-    if (!length(keep)) return(fill)
-    x <- values[i, keep]
-    switch(
-      aggregate,
-      mean = mean(x),
-      mode = get_mode(x),
-      closest = x[which.min(abs(keep - centre))],
-      stop("Unknown depth aggregation.", call. = FALSE)
-    )
+#' @keywords internal
+.ns_row_pick <- function(values, score, keep) {
+  best <- rep(Inf, nrow(values))
+  out <- rep(NA_real_, nrow(values))
+  for (j in seq_len(ncol(values))) {
+    better <- keep[, j] & score[, j] < best
+    out[better] <- values[better, j]
+    best[better] <- score[better, j]
+  }
+  out
+}
+
+#' Most frequent admissible value of each row, ties to the first seen
+#' @noRd
+#' @keywords internal
+.ns_row_mode <- function(values, keep) {
+  vapply(seq_len(nrow(values)), function(i) {
+    x <- values[i, keep[i, ]]
+    if (length(x)) as.numeric(get_mode(x)) else NA_real_
   }, numeric(1))
 }
 
+#' Combine depth samples into one value per vertex
+#'
+#' @param offset distance of each sample (column) from the ribbon midpoint
+#' @return List with `value` and `valid`
 #' @noRd
-.ns_surface_smooth_mm <- function(values, coords, faces, fwhm) {
-  if (fwhm <= 0) return(values)
+#' @keywords internal
+.ns_aggregate_samples <- function(values, valid, aggregate, offset) {
+  any_valid <- rowSums(valid) > 0
+  value <- switch(
+    aggregate,
+    mean = {
+      values[!valid] <- 0
+      rowSums(values) / rowSums(valid)
+    },
+    mode = .ns_row_mode(values, valid),
+    closest = .ns_row_pick(values, matrix(offset, nrow(values), ncol(values),
+                                          byrow = TRUE), valid),
+    stop("Unknown depth aggregation.", call. = FALSE)
+  )
+  list(value = value, valid = any_valid)
+}
+
+#' Combine neighbouring voxels into one value per vertex
+#'
+#' @param values,distance matrices with one row per vertex and one column per
+#'   candidate voxel. Missing values are not candidates.
+#' @return List with `value` and `valid`
+#' @noRd
+#' @keywords internal
+.ns_combine_neighbors <- function(values, distance, dthresh, fun, sigma) {
+  keep <- distance < dthresh & !is.na(values)
+  value <- switch(
+    fun,
+    avg = {
+      # Weights relative to the nearest candidate cannot all underflow.
+      nearest <- .ns_row_pick(distance, distance, keep)
+      weight <- exp((nearest^2 - distance^2) / (2 * sigma^2))
+      weight[!keep] <- 0
+      values[!keep] <- 0
+      rowSums(weight * values) / rowSums(weight)
+    },
+    nn = .ns_row_pick(values, distance, keep),
+    mode = .ns_row_mode(values, keep),
+    stop("Unknown mapping function.")
+  )
+  list(value = value, valid = rowSums(keep) > 0)
+}
+
+#' Heat-flow smoothing operator on a triangle mesh
+#'
+#' Smoothing by a Gaussian of standard deviation sigma equals heat flow for time
+#' `sigma^2 / 2`. The flow is discretised with cotangent edge weights and
+#' solved in implicit steps, which are stable for any mesh and any FWHM and add
+#' exactly the requested variance. The mass matrix is the mean of the lumped and
+#' consistent ones, which cancels the leading dispersion error; without it,
+#' white noise comes out noticeably rougher than requested when the FWHM is
+#' only a few edge lengths.
+#'
+#' @param coords vertex coordinates in mm
+#' @param faces one-based triangles
+#' @param fwhm full width at half maximum, in mm
+#' @param valid logical; vertices that hold data. Only faces whose corners are
+#'   all valid conduct, so missing vertices act as an insulating boundary.
+#' @return List with the vertices it applies to, the mass matrix, the factorised
+#'   step and the number of steps
+#' @noRd
+#' @keywords internal
+.ns_heat_operator <- function(coords, faces, fwhm, valid, n_steps = 20L) {
+  faces <- faces[valid[faces[, 1L]] & valid[faces[, 2L]] & valid[faces[, 3L]], ,
+                 drop = FALSE]
+  verts <- sort(unique(as.vector(faces)))
+  if (!length(verts)) return(list(verts = verts))
+  a <- match(faces[, 1L], verts)
+  b <- match(faces[, 2L], verts)
+  c <- match(faces[, 3L], verts)
+  xyz <- coords[verts, , drop = FALSE]
+  n <- length(verts)
+
+  ab <- xyz[b, , drop = FALSE] - xyz[a, , drop = FALSE]
+  ac <- xyz[c, , drop = FALSE] - xyz[a, , drop = FALSE]
+  bc <- xyz[c, , drop = FALSE] - xyz[b, , drop = FALSE]
+  sq <- cbind(rowSums(ab^2), rowSums(ac^2), rowSums(bc^2))
+  dot <- rowSums(ab * ac)
+  # Twice the face area, kept away from zero for degenerate faces.
+  scale <- pmax(rowSums(sq), 1e-12 * max(sq), .Machine$double.xmin)
+  area2 <- pmax(sqrt(pmax(sq[, 1L] * sq[, 2L] - dot^2, 0)), 1e-6 * scale)
+
+  symmetric <- function(x_bc, x_ac, x_ab) {
+    Matrix::forceSymmetric(Matrix::sparseMatrix(
+      i = c(b, c, a, c, a, b), j = c(c, b, c, a, b, a),
+      x = c(x_bc, x_bc, x_ac, x_ac, x_ab, x_ab), dims = c(n, n)
+    ))
+  }
+  # Half the cotangent of the angle opposite each edge.
+  weights <- symmetric(dot / area2 / 2,
+                       -rowSums(ab * bc) / area2 / 2,
+                       rowSums(ac * bc) / area2 / 2)
+  weights@x <- pmax(weights@x, 0)
+  stiffness <- Matrix::Diagonal(x = Matrix::rowSums(weights)) - weights
+
+  shared <- symmetric(area2 / 48, area2 / 48, area2 / 48)
+  corner <- rowsum(rep(area2 / 6, 3L), c(a, b, c))[, 1L]
+  mass <- Matrix::forceSymmetric(
+    Matrix::Diagonal(x = corner - Matrix::rowSums(shared)) + shared
+  )
+
   sigma <- fwhm / sqrt(8 * log(2))
-  edges <- rbind(faces[, c(1L, 2L), drop = FALSE],
-                 faces[, c(2L, 3L), drop = FALSE],
-                 faces[, c(3L, 1L), drop = FALSE])
-  edges <- t(apply(edges, 1L, sort))
-  edges <- unique(edges)
-  distance <- sqrt(rowSums((coords[edges[, 1L], , drop = FALSE] -
-                            coords[edges[, 2L], , drop = FALSE])^2))
-  weight <- exp(-(distance^2) / (2 * sigma^2))
-  numerator <- ifelse(is.finite(values), values, 0)
-  denominator <- as.numeric(is.finite(values))
-  out_num <- numerator
-  out_den <- denominator
-  for (i in seq_len(nrow(edges))) {
-    a <- edges[i, 1L]
-    b <- edges[i, 2L]
-    w <- weight[[i]]
-    if (is.finite(values[[b]])) {
-      out_num[[a]] <- out_num[[a]] + w * values[[b]]
-      out_den[[a]] <- out_den[[a]] + w
-    }
-    if (is.finite(values[[a]])) {
-      out_num[[b]] <- out_num[[b]] + w * values[[a]]
-      out_den[[b]] <- out_den[[b]] + w
+  step <- sigma^2 / 2 / n_steps
+  list(verts = verts, mass = mass, n_steps = n_steps,
+       factor = Matrix::Cholesky(
+         Matrix::forceSymmetric(mass + step * stiffness), LDL = FALSE
+       ))
+}
+
+#' Smooth vertex values to a given FWHM
+#'
+#' Non-finite values are treated as missing: they are returned unchanged and do
+#' not influence other vertices.
+#'
+#' @param cache optional environment holding the operator of the last call
+#' @noRd
+#' @keywords internal
+.ns_surface_smooth_mm <- function(values, coords, faces, fwhm, cache = NULL) {
+  if (fwhm <= 0) return(values)
+  valid <- is.finite(values)
+  key <- list(fwhm = fwhm, valid = valid)
+  if (!is.null(cache) && identical(cache$key, key)) {
+    op <- cache$op
+  } else {
+    op <- .ns_heat_operator(coords, faces, fwhm, valid)
+    if (!is.null(cache)) {
+      cache$op <- op
+      cache$key <- key
     }
   }
-  out <- rep(NA_real_, length(values))
-  keep <- out_den > 0
-  out[keep] <- out_num[keep] / out_den[keep]
-  out
+  if (!length(op$verts)) return(values)
+
+  x <- values[op$verts]
+  bounds <- range(x)
+  for (i in seq_len(op$n_steps)) {
+    x <- as.vector(Matrix::solve(op$factor, op$mass %*% x, system = "A"))
+  }
+  # Heat flow never exceeds the range of its input; discretisation can, slightly.
+  values[op$verts] <- pmin(pmax(x, bounds[1L]), bounds[2L])
+  values
+}
+
+#' Smooth mapped values, then fill the vertices that received none
+#' @noRd
+#' @keywords internal
+.ns_finish_mapping <- function(mapped, surf, coords, fwhm, fill, cache = NULL) {
+  value <- as.numeric(mapped$value)
+  value[!mapped$valid] <- NA_real_
+  value <- .ns_surface_smooth_mm(value, coords, t(surf@mesh$it), fwhm, cache)
+  value[!mapped$valid] <- fill
+  NeuroSurface(surf, seq_along(value), value)
+}
+
+#' @noRd
+#' @keywords internal
+.ns_check_volume <- function(vol, name) {
+  if (!is.null(dim(vol)) && length(dim(vol)) != 3L) {
+    stop("'", name, "' must be a 3D volume; map the frames of a 4D image one ",
+         "at a time.", call. = FALSE)
+  }
+}
+
+#' Dimensions and voxel-to-world transform of a volume
+#' @noRd
+#' @keywords internal
+.ns_volume_grid <- function(vol) {
+  list(dim = as.integer(dim(vol)),
+       trans = if (is(vol, "NeuroVol")) {
+         unname(neuroim2::trans(neuroim2::space(vol)))
+       })
 }
 
 #' Map values from a 3D volume to a surface in the same coordinate space
@@ -261,6 +427,8 @@ get_mode <- function(v) {
 #'
 #' @param surf_wm The white matter (inner) surface, typically of class \code{SurfaceGeometry}.
 #' @param surf_pial The pial (outer) surface, typically of class \code{SurfaceGeometry}.
+#'   It must have the same vertices as \code{surf_wm}. Each surface is moved to
+#'   world coordinates by its own \code{\link{surf_to_world}} transform.
 #' @param vol An image volume of type \code{NeuroVol} that is to be mapped to the surface.
 #' @param mask A mask defining valid voxels. In the legacy KNN contract, NULL
 #'   retains historical behavior and treats only finite non-zero voxels as
@@ -283,19 +451,20 @@ get_mode <- function(v) {
 #'   Options are:
 #'   \itemize{
 #'     \item "midpoint" (default): original behaviour, samples at the midpoint between white and pial.
-#'     \item "thickness": samples along the white→pial line at fractions given by \code{depth} or evenly spaced.
+#'     \item "thickness": samples along the white-to-pial line at fractions given by \code{depth} or evenly spaced.
 #'     \item "normal_line": samples along the vertex normal centred on the midpoint, spanning \code{radius} in both directions (or using \code{depth} offsets).
 #'   }
-#' @param n_samples Number of samples per vertex for \code{sampling != "midpoint"} when \code{depth} is not supplied.
+#' @param n_samples Number of samples per vertex for \code{sampling != "midpoint"} when \code{depth} is not supplied. A single sample is placed at the midpoint.
 #' @param depth Optional numeric vector controlling sampling positions; interpreted as fractions of thickness (for "thickness") or multiples of \code{radius} (for "normal_line").
-#' @param radius Radius (in voxel units) for normal-line sampling when
+#' @param radius Radius (in world units, normally mm) for normal-line sampling when
 #'   \code{sampling = "normal_line"}; also used as the distance scale when
 #'   interpreting \code{depth} offsets for that mode.
 #' @param knn Number of cached nearest voxel candidates per surface sample.
 #' @param dthresh Maximum cached candidate distance in volume world-coordinate
 #'   units.
 #' @param sampler Optional surface sampler object created by \code{surface_sampler()}.
-#'   When provided, the sampler is reused and other sampling-related arguments are ignored.
+#'   When provided, the sampler is reused and other sampling-related arguments are ignored;
+#'   \code{fun}, \code{sigma}, \code{fill} and \code{surface_smooth_fwhm} still apply.
 #' @param interpolation Voxel interpolation contract. \code{"legacy"}
 #'   (default) preserves the historical midpoint Gaussian-KNN path and the
 #'   historical nearest-sample path for multi-depth sampling. \code{"nearest"}
@@ -309,11 +478,21 @@ get_mode <- function(v) {
 #'   interpolation weights after NA, masked, or out-of-volume corners are
 #'   removed. The default FALSE returns \code{fill} for that sample, preventing
 #'   interpolation across a missing-data or mask boundary.
-#' @param surface_smooth_fwhm Tangential surface smoothing in mm. Zero
-#'   (default) disables smoothing. Positive values apply a topology-local
-#'   Gaussian edge-weighted pass whose spatial weights use surface-coordinate
-#'   millimetres; this is deliberately separate from voxel interpolation and
-#'   cortical-depth aggregation.
+#' @param surface_smooth_fwhm Full width at half maximum, in mm, of Gaussian
+#'   smoothing along the surface, applied after mapping. Zero (default) disables
+#'   it. See the section on surface smoothing.
+#'
+#' @section Surface smoothing:
+#' Values are smoothed by heat flow on the \code{surf_wm} mesh, in world
+#' coordinates, for the time that corresponds to a Gaussian of the requested
+#' FWHM. Distances therefore follow the folded surface rather than cutting
+#' across sulci. A constant map is unchanged. Vertices that received no value
+#' are left out of the smoothing, neither contributing to their neighbours nor
+#' receiving values from them, and are set to \code{fill} afterwards.
+#'
+#' The mesh limits how little smoothing can be delivered: use an FWHM of at
+#' least two mean edge lengths. Below that, the result depends on the local
+#' triangulation.
 #'
 #' @return A \code{NeuroSurface} object containing the mapped values.
 #'
@@ -375,6 +554,7 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
     stop("aggregate = 'mode' is invalid with linear interpolation.",
          call. = FALSE)
   }
+  .ns_check_volume(vol, "vol")
 
   if (!is.null(sampler)) {
     if (!identical(interpolation, "legacy")) {
@@ -382,20 +562,13 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
            call. = FALSE)
     }
     return(.ns_apply_surface_sampler(sampler, vol, fun = fun,
-                                     sigma = sigma, fill = fill))
+                                     sigma = sigma, fill = fill,
+                                     fwhm = surface_smooth_fwhm))
   }
 
-  # Get vertices in surface coordinates
-
-  va_surf <- vertices(surf_wm)
-  vb_surf <- vertices(surf_pial)
-
-  # Apply surf_to_world transform to convert to world (volume) coordinates
-
-  xform <- surf_to_world(surf_wm)
-  va <- .ns_apply_affine(va_surf, xform)
-  vb <- .ns_apply_affine(vb_surf, xform)
-  vavg <- (va + vb) / 2
+  ribbon <- .ns_ribbon_coords(surf_wm, surf_pial)
+  va <- ribbon$wm
+  vb <- ribbon$pial
 
   # The legacy KNN contract selects candidate voxels up front and historically
   # treats zero-valued voxels as absent when no mask is supplied. Explicit
@@ -416,10 +589,7 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
     )
     n_vertices <- dim(samples)[1L]
     n_samp <- dim(samples)[2L]
-    sample_mat <- do.call(
-      rbind,
-      lapply(seq_len(n_samp), function(i) samples[, i, , drop = FALSE][, 1, ])
-    )
+    sample_mat <- matrix(samples, ncol = 3L)
     sampled <- .ns_sample_volume(
       vol = vol,
       coords = sample_mat,
@@ -430,13 +600,11 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
     )
     vals_mat <- matrix(sampled$value, nrow = n_vertices, ncol = n_samp)
     valid_mat <- matrix(sampled$valid, nrow = n_vertices, ncol = n_samp)
-    mapped_vals <- .ns_aggregate_samples(
-      vals_mat, valid_mat, aggregate = aggregate, fill = fill
+    mapped <- .ns_aggregate_samples(
+      vals_mat, valid_mat, aggregate = aggregate,
+      offset = attr(samples, "offset")
     )
-    mapped_vals <- .ns_surface_smooth_mm(
-      mapped_vals, va, faces, surface_smooth_fwhm
-    )
-    return(NeuroSurface(surf_wm, seq_along(mapped_vals), mapped_vals))
+    return(.ns_finish_mapping(mapped, surf_wm, va, surface_smooth_fwhm, fill))
   }
 
   # Build index set from mask if supplied; otherwise use non-zero voxels.
@@ -470,28 +638,10 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
       warning("Fewer available voxels than 'knn'; using k = ", k_eff)
     }
 
-    nnres <- FNN::get.knnx(volgrid, vavg, k = k_eff)
-
-    mapped_vals <- vapply(seq_len(nrow(nnres$nn.index)), function(i) {
-      d <- nnres$nn.dist[i, ]
-      keep <- which(d < dthresh)
-      if (length(keep) == 0) {
-        return(fill)
-      }
-      idx <- nnres$nn.index[i, keep]
-
-      if (fun == "avg") {
-        wts <- hk(d[keep], sigma = sigma)
-        wts <- wts / sum(wts)
-        sum(wts * vol[indices[idx]])
-      } else if (fun == "nn") {
-        vol[indices[idx[1]]]
-      } else if (fun == "mode") {
-        get_mode(vol[indices[idx]])
-      } else {
-        stop("Unknown mapping function.")
-      }
-    }, numeric(1))
+    nnres <- FNN::get.knnx(volgrid, (va + vb) / 2, k = k_eff)
+    vals_mat <- matrix(as.vector(vol[indices[as.vector(nnres$nn.index)]]),
+                       nrow = nrow(va))
+    dist_mat <- nnres$nn.dist
   } else {
     faces <- t(surf_wm@mesh$it)
     samples <- .ns_make_samples(
@@ -505,13 +655,7 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
     n_vertices <- dim(samples)[1]
     n_samp <- dim(samples)[2]
 
-    sample_mat <- matrix(NA_real_, nrow = n_vertices * n_samp, ncol = 3)
-    row_id <- 1L
-    for (s in seq_len(n_samp)) {
-      idx <- row_id:(row_id + n_vertices - 1L)
-      sample_mat[idx, ] <- samples[, s, ]
-      row_id <- row_id + n_vertices
-    }
+    sample_mat <- matrix(samples, ncol = 3L)
 
     knn_res <- FNN::get.knnx(volgrid, sample_mat, k = 1)
     vals <- vol[indices[knn_res$nn.index[, 1]]]
@@ -519,35 +663,10 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
 
     vals_mat <- matrix(vals, nrow = n_vertices, ncol = n_samp, byrow = FALSE)
     dist_mat <- matrix(dists, nrow = n_vertices, ncol = n_samp, byrow = FALSE)
-
-    mapped_vals <- vapply(seq_len(n_vertices), function(i) {
-      vvals <- vals_mat[i, ]
-      vd <- dist_mat[i, ]
-      keep <- which(vd < dthresh)
-      if (!length(keep)) {
-        return(fill)
-      }
-      vvals <- vvals[keep]
-      vd <- vd[keep]
-      if (fun == "avg") {
-        wts <- hk(vd, sigma = sigma)
-        wts <- wts / sum(wts)
-        sum(wts * vvals)
-      } else if (fun == "nn") {
-        vvals[which.min(vd)]
-      } else if (fun == "mode") {
-        get_mode(vvals)
-      } else {
-        stop("Unknown mapping function.")
-      }
-    }, numeric(1))
   }
 
-  faces <- t(surf_wm@mesh$it)
-  mapped_vals <- .ns_surface_smooth_mm(
-    mapped_vals, va, faces, surface_smooth_fwhm
-  )
-  NeuroSurface(surf_wm, seq_along(mapped_vals), mapped_vals)
+  mapped <- .ns_combine_neighbors(vals_mat, dist_mat, dthresh, fun, sigma)
+  .ns_finish_mapping(mapped, surf_wm, va, surface_smooth_fwhm, fill)
 }
 
 
@@ -565,7 +684,7 @@ vol_to_surf <- function(surf_wm, surf_pial, vol, mask = NULL,
 #' @param mask Optional mask limiting candidate voxels; if \code{NULL}, all
 #'   non-zero voxels in \code{vol_template} are used.
 #' @inheritParams vol_to_surf
-#' @param radius Radius (in voxel units) for normal-line sampling when
+#' @param radius Radius (in world units, normally mm) for normal-line sampling when
 #'   \code{sampling = "normal_line"}; also used as the distance scale when
 #'   interpreting \code{depth} offsets for that mode.
 #'
@@ -592,12 +711,10 @@ surface_sampler <- function(surf_wm, surf_pial, vol_template,
                             dthresh = 16) {
   sampling <- match.arg(sampling)
 
-  # Get vertices in surface coordinates and transform to world coordinates
-  va_surf <- vertices(surf_wm)
-  vb_surf <- vertices(surf_pial)
-  xform <- surf_to_world(surf_wm)
-  va <- .ns_apply_affine(va_surf, xform)
-  vb <- .ns_apply_affine(vb_surf, xform)
+  .ns_check_volume(vol_template, "vol_template")
+  ribbon <- .ns_ribbon_coords(surf_wm, surf_pial)
+  va <- ribbon$wm
+  vb <- ribbon$pial
 
   if (!is.null(mask)) {
     mask_vec <- as.logical(mask[])
@@ -626,13 +743,7 @@ surface_sampler <- function(surf_wm, surf_pial, vol_template,
   n_vertices <- dim(samples)[1]
   n_samp <- dim(samples)[2]
 
-  sample_mat <- matrix(NA_real_, nrow = n_vertices * n_samp, ncol = 3)
-  row_id <- 1L
-  for (s in seq_len(n_samp)) {
-    idx <- row_id:(row_id + n_vertices - 1L)
-    sample_mat[idx, ] <- samples[, s, ]
-    row_id <- row_id + n_vertices
-  }
+  sample_mat <- matrix(samples, ncol = 3L)
 
   k_eff <- min(knn, nrow(volgrid))
   if (k_eff < 1) {
@@ -641,16 +752,9 @@ surface_sampler <- function(surf_wm, surf_pial, vol_template,
 
   nn_res <- FNN::get.knnx(volgrid, sample_mat, k = k_eff)
 
-  idx_array <- array(NA_integer_, dim = c(n_vertices, n_samp, k_eff))
-  dist_array <- array(NA_real_, dim = c(n_vertices, n_samp, k_eff))
-
-  row_id <- 1L
-  for (s in seq_len(n_samp)) {
-    idx <- row_id:(row_id + n_vertices - 1L)
-    idx_array[, s, ] <- nn_res$nn.index[idx, , drop = FALSE]
-    dist_array[, s, ] <- nn_res$nn.dist[idx, , drop = FALSE]
-    row_id <- row_id + n_vertices
-  }
+  # Rows of nn_res run over vertices within samples.
+  idx_array <- array(nn_res$nn.index, dim = c(n_vertices, n_samp, k_eff))
+  dist_array <- array(nn_res$nn.dist, dim = c(n_vertices, n_samp, k_eff))
 
   structure(
     list(
@@ -658,6 +762,10 @@ surface_sampler <- function(surf_wm, surf_pial, vol_template,
       nn_index = idx_array,
       nn_dist = dist_array,
       geometry = surf_wm,
+      coords = va,
+      grid = .ns_volume_grid(vol_template),
+      # Reuses the last smoothing operator across the frames of a series.
+      cache = new.env(parent = emptyenv()),
       params = list(
         sampling = sampling,
         n_samples = n_samples,
@@ -675,7 +783,8 @@ surface_sampler <- function(surf_wm, surf_pial, vol_template,
 #'
 #' @param sampler A sampler object returned by \code{surface_sampler()}.
 #' @param vol A \code{NeuroVol} with the same grid as the template used to
-#'   build the sampler.
+#'   build the sampler. Its missing voxels are skipped and the weights of the
+#'   remaining cached neighbours are renormalised.
 #' @param fun Aggregation function: "avg", "nn", or "mode".
 #' @param sigma Bandwidth for Gaussian weights when \code{fun = "avg"}.
 #' @param fill Value used when no valid voxels fall within \code{dthresh}.
@@ -697,49 +806,32 @@ apply_surface_sampler <- function(sampler, vol, fun = c("avg", "nn", "mode"),
 }
 
 #' @noRd
-.ns_apply_surface_sampler <- function(sampler, vol, fun, sigma, fill) {
+.ns_apply_surface_sampler <- function(sampler, vol, fun, sigma, fill,
+                                      fwhm = 0) {
   stopifnot(inherits(sampler, "surface_sampler"))
   indices <- sampler$indices
   stopifnot(length(indices) > 0)
-
-  vals <- vol[indices]
-  n_vertices <- dim(sampler$nn_index)[1]
-  n_samp <- dim(sampler$nn_index)[2]
-  k_eff <- dim(sampler$nn_index)[3]
-
-  mapped_vals <- numeric(n_vertices)
-  dthresh <- sampler$params$dthresh
-
-  for (i in seq_len(n_vertices)) {
-    idxs <- as.integer(sampler$nn_index[i, , ])
-    dists <- as.numeric(sampler$nn_dist[i, , ])
-
-    keep <- which(dists < dthresh)
-    if (!length(keep)) {
-      mapped_vals[i] <- fill
-      next
-    }
-    flat_idx <- idxs[keep]
-    flat_dist <- dists[keep]
-    vox_vals <- vals[flat_idx]
-
-    if (fun == "avg") {
-      wts <- hk(flat_dist, sigma = sigma)
-      wts <- wts / sum(wts)
-      mapped_vals[i] <- sum(wts * vox_vals)
-    } else if (fun == "nn") {
-      mapped_vals[i] <- vox_vals[which.min(flat_dist)]
-    } else if (fun == "mode") {
-      mapped_vals[i] <- get_mode(vox_vals)
-    } else {
-      stop("Unknown fun")
-    }
+  .ns_check_volume(vol, "vol")
+  grid <- .ns_volume_grid(vol)
+  same_grid <- identical(grid$dim, sampler$grid$dim) &&
+    (is.null(grid$trans) || is.null(sampler$grid$trans) ||
+       isTRUE(all.equal(grid$trans, sampler$grid$trans, tolerance = 1e-5)))
+  if (!same_grid) {
+    stop("'vol' must have the same dimensions and voxel-to-world transform as ",
+         "the template used to build the sampler.", call. = FALSE)
   }
 
-  NeuroSurface(geometry = sampler$geometry,
-               indices = seq_along(mapped_vals),
-               data = mapped_vals)
+  n_vertices <- dim(sampler$nn_index)[1]
+  vals <- as.vector(vol[indices])
+  mapped <- .ns_combine_neighbors(
+    matrix(vals[as.vector(sampler$nn_index)], nrow = n_vertices),
+    matrix(sampler$nn_dist, nrow = n_vertices),
+    dthresh = sampler$params$dthresh, fun = fun, sigma = sigma
+  )
+  .ns_finish_mapping(mapped, sampler$geometry, sampler$coords, fwhm, fill,
+                     cache = sampler$cache)
 }
+
 
 #' Extract sparse matrix triplets from a surface sampler
 #'
@@ -795,8 +887,6 @@ sampler_to_triplets <- function(sampler, sigma = NULL, normalize = TRUE,
 
   # Extract dimensions
   n_vertices <- dim(sampler$nn_index)[1]
-  n_samp <- dim(sampler$nn_index)[2]
-  k_eff <- dim(sampler$nn_index)[3]
   n_voxels <- length(sampler$indices)
   dthresh <- sampler$params$dthresh
 
@@ -805,72 +895,29 @@ sampler_to_triplets <- function(sampler, sigma = NULL, normalize = TRUE,
     sigma <- dthresh / 2
   }
 
-  # Pre-allocate lists for triplets (will be combined later)
-  # Maximum possible entries: n_vertices * n_samp * k_eff
-  max_entries <- n_vertices * n_samp * k_eff
-  i_vec <- integer(max_entries)
-  j_vec <- integer(max_entries)
-  x_vec <- numeric(max_entries)
-  ptr <- 0L
+  dists <- as.vector(sampler$nn_dist)
+  keep <- which(dists < dthresh)
+  # Vertices vary fastest in the cached arrays.
+  vertex <- (keep - 1L) %% n_vertices + 1L
+  valid_vertices <- tabulate(vertex, n_vertices) > 0
 
-  # Track coverage (vertices with at least one valid voxel)
-  valid_vertices <- logical(n_vertices)
-
-  for (v in seq_len(n_vertices)) {
-    # Flatten indices and distances across samples and neighbors
-    idxs <- as.integer(sampler$nn_index[v, , ])
-    dists <- as.numeric(sampler$nn_dist[v, , ])
-
-    # Filter by distance threshold
-    keep <- which(dists < dthresh)
-    if (length(keep) == 0) {
-      next
-    }
-
-    valid_vertices[v] <- TRUE
-    flat_idx <- idxs[keep]
-    flat_dist <- dists[keep]
-
-    # Compute Gaussian weights
-    wts <- hk(flat_dist, sigma = sigma)
-
-    # Aggregate weights by unique voxel index (same voxel may appear multiple times)
-    unique_idx <- unique(flat_idx)
-    agg_wts <- numeric(length(unique_idx))
-    for (u in seq_along(unique_idx)) {
-      agg_wts[u] <- sum(wts[flat_idx == unique_idx[u]])
-    }
-
-    # Normalize if requested
-    if (normalize && sum(agg_wts) > 0) {
-      agg_wts <- agg_wts / sum(agg_wts)
-    }
-
-    # Filter by minimum weight
-    keep_wt <- which(agg_wts >= min_weight)
-    if (length(keep_wt) == 0) {
-      next
-    }
-
-    n_add <- length(keep_wt)
-    idx_range <- (ptr + 1L):(ptr + n_add)
-
-    i_vec[idx_range] <- v
-    j_vec[idx_range] <- unique_idx[keep_wt]
-    x_vec[idx_range] <- agg_wts[keep_wt]
-    ptr <- ptr + n_add
+  # sparseMatrix() adds up the weights of a voxel that several samples share.
+  weights <- Matrix::sparseMatrix(
+    i = vertex, j = as.vector(sampler$nn_index)[keep],
+    x = hk(dists[keep], sigma = sigma), dims = c(n_vertices, n_voxels)
+  )
+  if (normalize) {
+    total <- Matrix::rowSums(weights)
+    weights@x <- weights@x / ifelse(total > 0, total, 1)[weights@i + 1L]
   }
-
-  # Trim to actual size
-  if (ptr > 0) {
-    i_vec <- i_vec[1:ptr]
-    j_vec <- j_vec[1:ptr]
-    x_vec <- x_vec[1:ptr]
-  } else {
-    i_vec <- integer(0)
-    j_vec <- integer(0)
-    x_vec <- numeric(0)
-  }
+  x_vec <- weights@x
+  i_vec <- weights@i + 1L
+  j_vec <- rep(seq_len(n_voxels), diff(weights@p))
+  retain <- x_vec >= min_weight
+  by_vertex <- order(i_vec[retain], j_vec[retain])
+  i_vec <- i_vec[retain][by_vertex]
+  j_vec <- j_vec[retain][by_vertex]
+  x_vec <- x_vec[retain][by_vertex]
 
   structure(
     list(
