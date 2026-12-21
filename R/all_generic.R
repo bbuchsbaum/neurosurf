@@ -261,7 +261,9 @@ setGeneric(name="right", def=function(x) standardGeneric("right"))
 #'   test); values strictly between the two are set to 0.
 #' @param size Minimum cluster size in nodes
 #' @param ... Additional arguments
-#' @return A thresholded surface object of the same class as \code{x}
+#' @return A \code{NeuroSurface} in which vertices outside the retained clusters
+#'   are 0 and missing values remain \code{NA}. For a
+#'   \code{NeuroSurfaceVector}, it holds the column selected by \code{index}.
 #' @seealso \code{\link[neuroim2]{conn_comp}}
 #' @export
 #' @rdname cluster_threshold-methods

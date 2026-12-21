@@ -37,6 +37,8 @@ This method computes connected components on the surface by:
 \item Assigning component indices and sizes to the original vertices.
 }
 Vertices that do not pass the threshold are assigned a value of 0 in both output surfaces.
+A missing value never passes. Vertices without data (those not listed in
+\code{indices(x)}) belong to no component and do not connect their neighbours.
 }
 \examples{
 # Load a sample surface from the package
