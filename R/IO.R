@@ -106,46 +106,87 @@ readGIFTIGZHeader <- function(file_name) {
 }
 
 
-#' readFreesurferAsciiHeader
-#'
-#' @param file_name the file
+#' Hemisphere from a FreeSurfer-style file name
 #' @noRd
 #' @keywords internal
-readFreesurferAsciiHeader <- function(file_name) {
+.freesurfer_hemi <- function(file_name) {
   # Match .lh. or _lh. or _lh_ patterns (same as GIFTI)
   bn <- basename(file_name)
-  hemi <- if (grepl("\\.lh\\.|_lh[._]|^lh\\.", bn)) {
+  if (grepl("\\.lh\\.|_lh[._]|^lh\\.", bn)) {
     "lh"
   } else if (grepl("\\.rh\\.|_rh[._]|^rh\\.", bn)) {
     "rh"
   } else {
     "unknown"
   }
+}
 
-  ninfo <- as.integer(strsplit(readLines(file_name, n=2)[2], " ")[[1]])
+#' Vertex and face counts from line 2 of a FreeSurfer ASCII surface
+#' @noRd
+#' @keywords internal
+.freesurfer_ascii_counts <- function(file_name) {
+  counts <- strsplit(trimws(readLines(file_name, n = 2L)[2L]), "[[:space:]]+")
+  as.integer(counts[[1L]])
+}
+
+#' readFreesurferAsciiHeader
+#'
+#' @param file_name the file
+#' @noRd
+#' @keywords internal
+readFreesurferAsciiHeader <- function(file_name) {
+  ninfo <- .freesurfer_ascii_counts(file_name)
   list(vertices=ninfo[1], faces=ninfo[2], label=neuroim2::strip_extension(FREESURFER_ASCII_SURFACE_DSET, basename(file_name)),
-       embed_dimension=3, header_file=file_name, data_file=file_name, hemi=hemi)
+       embed_dimension=3, header_file=file_name, data_file=file_name,
+       hemi=.freesurfer_hemi(file_name))
 }
 
 #' readFreesurferAsciiGeometry
 #'
 #' @param file_name the file
-#' @importFrom readr read_table
+#' @return list with `vertices` and zero-based `nodes` (triangles)
 #' @noRd
 #' @keywords internal
 readFreesurferAsciiGeometry <- function(file_name) {
-  if (!requireNamespace("rgl", quietly = TRUE)) {
-    stop("Pkg needed for this function to work. Please install it.",
-         call. = FALSE)
+  ninfo <- .freesurfer_ascii_counts(file_name)
+  # Vertex rows are "x y z flag"; face rows are "a b c flag".
+  vals <- scan(file_name, what = double(), skip = 2L, quiet = TRUE)
+  if (length(vals) != 4 * sum(ninfo[1:2])) {
+    stop("FreeSurfer ASCII surface does not contain the ", ninfo[1L],
+         " vertices and ", ninfo[2L], " faces its header declares: ",
+         file_name, call. = FALSE)
   }
-  ninfo <- as.integer(strsplit(readLines(file_name, n=2)[2], " ")[[1]])
-  asctab <- read_table(file_name, skip=2)
-  #asctab <- readr::read_table(file_name, skip=2, col_names=FALSE)
-  vertices <- as.matrix(asctab[1:ninfo[1],1:3])
-  nodes <- as.matrix(asctab[(ninfo[1]+1):nrow(asctab),1:3])
+  tab <- matrix(vals, ncol = 4L, byrow = TRUE)
+  is_vertex <- seq_len(nrow(tab)) <= ninfo[1L]
+  list(vertices = tab[is_vertex, 1:3, drop = FALSE],
+       nodes = tab[!is_vertex, 1:3, drop = FALSE],
+       header_file = file_name, data_file = file_name)
+}
 
-  list(vertices=vertices, nodes=nodes, header_file=file_name, data_file=file_name)
-
+#' Read the magic number, comment and counts of a binary triangle surface
+#'
+#' Leaves the connection positioned at the first vertex coordinate.
+#' @noRd
+#' @keywords internal
+.read_freesurfer_binary_counts <- function(fp, file_name) {
+  if (file.info(file_name)$size < 7) {
+    stop("File too small to be a valid FreeSurfer binary surface: ",
+         file_name, call. = FALSE)
+  }
+  magic <- readBin(fp, what = "raw", n = 3L)
+  if (!identical(magic, as.raw(c(0xff, 0xff, 0xfe)))) {
+    stop("Not a supported surface file: ", file_name, ". Expected a ",
+         "FreeSurfer binary triangle surface, or a file ending in .asc, ",
+         ".gii, .gii.gz, .1D.dset or .niml.dset.", call. = FALSE)
+  }
+  # "created by ..." followed by an empty line
+  readLines(fp, 2L)
+  counts <- readBin(fp, what = "integer", n = 2L, size = 4L, endian = "big")
+  if (length(counts) != 2L || anyNA(counts) || any(counts < 1L)) {
+    stop("Unable to read vertex/face counts from FreeSurfer file: ",
+         file_name, call. = FALSE)
+  }
+  counts
 }
 
 #' readFreesurferBinaryHeader
@@ -154,75 +195,27 @@ readFreesurferAsciiGeometry <- function(file_name) {
 #' @noRd
 #' @keywords internal
 readFreesurferBinaryHeader <- function(file_name) {
-  # Check for hemisphere in filename - look for _lh. or _rh. or starting with lh/rh
-  base_name <- basename(file_name)
-  hemi <- if (length(grep("(^|_)lh\\.", base_name)) > 0) {
-    "lh"
-  } else if (length(grep("(^|_)rh\\.", base_name)) > 0) {
-    "rh"
-  } else {
-    "unknown"
-  }
-
   fp <- file(file_name, "rb")
   on.exit(close(fp))
-  
-  # Check file size
-  file_info <- file.info(file_name)
-  if (file_info$size < 7) {
-    stop("File too small to be a valid FreeSurfer binary header")
-  }
-  
-  magic <- readBin(fp, what="raw", n=3)
-  if (length(magic) < 3) {
-    stop("Unable to read magic bytes from FreeSurfer file")
-  }
-  
-  created_by <- readLines(fp, 2)
-  vcount <- readBin(fp, what="integer", n=1, endian="big")
-  fcount <- readBin(fp, what="integer", n=1, endian="big")
-  
-  if (length(vcount) == 0 || length(fcount) == 0) {
-    stop("Unable to read vertex/face counts from FreeSurfer file")
-  }
+  counts <- .read_freesurfer_binary_counts(fp, file_name)
 
-  list(vertices=vcount, faces=fcount, label=basename(file_name),
-       embed_dimension=3, header_file=file_name, data_file=file_name, hemi=hemi)
+  list(vertices=counts[1L], faces=counts[2L], label=basename(file_name),
+       embed_dimension=3, header_file=file_name, data_file=file_name,
+       hemi=.freesurfer_hemi(file_name))
 }
 
 #' readFreesurferBinaryGeometry
 #'
 #' @param file_name the file
-#' @importFrom readr read_table
+#' @return list with `coords`, zero-based `faces` and the 4x4 `surf_to_world`
 #' @noRd
 #' @keywords internal
 readFreesurferBinaryGeometry <- function(file_name) {
-  if (!requireNamespace("rgl", quietly = TRUE)) {
-    stop("Pkg needed for this function to work. Please install it.",
-         call. = FALSE)
-  }
-
   fp <- file(file_name, "rb")
   on.exit(close(fp))
-  
-  # Check file size
-  file_info <- file.info(file_name)
-  if (file_info$size < 7) {
-    stop("File too small to be a valid FreeSurfer binary geometry")
-  }
-  
-  magic <- readBin(fp, what="raw", n=3)
-  if (length(magic) < 3) {
-    stop("Unable to read magic bytes from FreeSurfer file")
-  }
-  
-  created_by <- readLines(fp, 2)
-  vcount <- readBin(fp, what="integer", n=1, endian="big")
-  fcount <- readBin(fp, what="integer", n=1, endian="big")
-  
-  if (length(vcount) == 0 || length(fcount) == 0) {
-    stop("Unable to read vertex/face counts from FreeSurfer file")
-  }
+  counts <- .read_freesurfer_binary_counts(fp, file_name)
+  vcount <- counts[1L]
+  fcount <- counts[2L]
 
   coords <- readBin(fp, what="double", n=vcount*3, size=4, endian="big")
   if (length(coords) < vcount*3) {
@@ -236,170 +229,239 @@ readFreesurferBinaryGeometry <- function(file_name) {
   }
   faces <- matrix(faces, fcount, 3, byrow=TRUE)
 
-  list(coords=coords, faces=faces, header_file=file_name, data_file=file_name)
-
+  list(coords=coords, faces=faces,
+       surf_to_world=.read_freesurfer_volume_geometry(fp),
+       header_file=file_name, data_file=file_name)
 }
 
+#' Surface-to-scanner transform from a FreeSurfer volume-geometry footer
+#'
+#' Binary surfaces store vertices in "surface" (tkregister) RAS, whose origin is
+#' the centre of the source volume. The optional footer records that volume's
+#' direction cosines (`xras`, `yras`, `zras`) and centre (`cras`). The voxel
+#' sizes and dimensions cancel in `vox2ras %*% solve(vox2ras_tkr)`, leaving a
+#' rotation and the translation `cras`.
+#'
+#' @param fp connection positioned just after the face indices
+#' @return a 4x4 matrix; identity when the footer is absent, is marked invalid,
+#'   or states that the vertices are already in scanner RAS
+#' @noRd
+#' @keywords internal
+.read_freesurfer_volume_geometry <- function(fp) {
+  TAG_USEREALRAS <- 2L
+  TAG_OLD_SURF_GEOM <- 20L
+  read_int <- function() readBin(fp, "integer", n = 1L, size = 4L, endian = "big")
 
+  tag <- read_int()
+  if (identical(tag, TAG_USEREALRAS)) {
+    if (!identical(read_int(), 0L)) return(diag(4))
+    tag <- read_int()
+  }
+  if (!identical(tag, TAG_OLD_SURF_GEOM)) return(diag(4))
+
+  # Later tags are binary, so read only the eight text lines of this block.
+  lines <- readLines(fp, n = 8L, warn = FALSE)
+  field <- function(key, n) {
+    hit <- grep(paste0("^", key, "[[:space:]]*="), lines, value = TRUE)
+    if (length(hit) != 1L) return(rep(NA_real_, n))
+    txt <- trimws(sub("#.*$", "", sub("^[^=]*=", "", hit)))
+    out <- suppressWarnings(as.numeric(strsplit(txt, "[[:space:]]+")[[1L]]))
+    if (length(out) == n) out else rep(NA_real_, n)
+  }
+  if (!identical(field("valid", 1L), 1)) return(diag(4))
+
+  directions <- cbind(field("xras", 3L), field("yras", 3L), field("zras", 3L))
+  centre <- field("cras", 3L)
+  if (anyNA(directions) || anyNA(centre) ||
+      max(abs(crossprod(directions) - diag(3))) > 1e-2) {
+    warning("Ignoring a malformed FreeSurfer volume geometry; ",
+            "'surf_to_world' is the identity.", call. = FALSE)
+    return(diag(4))
+  }
+  tkr_directions <- cbind(c(-1, 0, 0), c(0, 0, -1), c(0, 1, 0))
+  rbind(cbind(directions %*% t(tkr_directions), centre, deparse.level = 0),
+        c(0, 0, 0, 1))
+}
 
 #' readAFNISurfaceHeader
 #'
 #' @param file_name the name of the AFNI 1D file
-#' @importFrom readr read_table
 #' @noRd
 #' @keywords internal
 readAFNISurfaceHeader <- function(file_name) {
-
-  #dmat <- readr::read_table(file_name, col_names=FALSE)
-  dmat <- read.table(file_name, header=FALSE)
+  first <- scan(file_name, what = "", nlines = 1L, comment.char = "#",
+                quiet = TRUE)
+  skip <- 0L
+  while (!length(first)) {
+    skip <- skip + 1L
+    first <- scan(file_name, what = "", skip = skip, nlines = 1L,
+                  comment.char = "#", quiet = TRUE)
+    if (!length(first) && skip > 1e4) {
+      stop("No data found in 1D dataset: ", file_name, call. = FALSE)
+    }
+  }
+  if (length(first) < 2L) {
+    stop("A 1D dataset needs a node-index column and at least one data ",
+         "column: ", file_name, call. = FALSE)
+  }
+  cols <- scan(file_name, what = rep(list(double()), length(first)),
+               multi.line = FALSE, comment.char = "#", quiet = TRUE)
+  dmat <- do.call(cbind, cols)
 
   list(header_file=file_name, data_file=file_name,
        node_count=nrow(dmat), nels=ncol(dmat)-1,
        label=neuroim2::strip_extension(AFNI_SURFACE_DSET, basename(file_name)),
-       data=as.matrix(dmat[,2:ncol(dmat)]), nodes=as.vector(dmat[,1]))
+       data=dmat[, -1L, drop = FALSE],
+       nodes=.check_node_column(dmat[, 1L], file_name))
+}
 
+#' Validate a zero-based node-index column
+#' @noRd
+#' @keywords internal
+.check_node_column <- function(nodes, file_name) {
+  if (anyNA(nodes) || any(nodes < 0) || any(nodes != floor(nodes)) ||
+      anyDuplicated(nodes)) {
+    stop("Node indices must be unique, non-negative whole numbers: ",
+         file_name, call. = FALSE)
+  }
+  as.vector(nodes)
 }
 
 
-#' Parse a NIML element string into label and attributes
+#' Parse the contents of a NIML start tag into label and attributes
 #'
-#' @param el Character string containing NIML element
+#' @param el Text between `<` and `>`. Attribute values may be bare, or quoted
+#'   and contain spaces.
 #' @return List with label and attr components
 #' @noRd
 #' @keywords internal
 .parse_niml_element <- function(el) {
-  items <- strsplit(el, " ")[[1]]
-  if (length(items) > 1) {
-    items <- items[items != "" & items != ">"]
-    label <- items[1]
-    # Parse key=value pairs
-    attr_list <- list()
-    for (it in items[-1]) {
-      keyval <- strsplit(it, "=")[[1]]
-      if (length(keyval) == 2) {
-        attr_list[[keyval[1]]] <- keyval[2]
-      }
-    }
-    list(label = label, attr = attr_list)
-  } else if (length(items) == 1) {
-    list(label = items[[1]], attr = NULL)
-  } else {
-    list(label = NULL, attr = NULL)
+  el <- trimws(gsub("[[:space:]]+", " ", el))
+  label <- sub("^([^ />]+).*$", "\\1", el)
+  if (!nzchar(label)) {
+    return(list(label = NULL, attr = NULL))
   }
+  rest <- substring(el, nchar(label) + 1L)
+  pattern <- "([^ =\"'<>]+) ?= ?(\"[^\"]*\"|'[^']*'|[^ \"'>]+)"
+  pairs <- regmatches(rest, gregexpr(pattern, rest))[[1L]]
+  if (!length(pairs)) {
+    return(list(label = label, attr = NULL))
+  }
+  keys <- trimws(sub("=.*$", "", pairs))
+  vals <- gsub("^[\"']|[\"']$", "", trimws(sub("^[^=]*=", "", pairs)))
+  list(label = label, attr = stats::setNames(as.list(vals), keys))
 }
 
-#' Parse a NIML header from file connection
-#'
-#' @param fconn File connection opened in binary mode
-#' @return List with label and attr components
+#' Expand a NIML `ni_type` such as "int,2*float" to one type per value
 #' @noRd
 #' @keywords internal
-.parse_niml_header <- function(fconn) {
-  out <- c()
-  STATE <- "BEGIN"
-  while (TRUE) {
-    ch <- suppressWarnings(readChar(fconn, 1))
-    if (length(ch) == 0) {
-      break
-    } else if (ch == "<" && STATE == "BEGIN") {
-      STATE <- "HEADER"
-    } else if (ch == ">" && STATE == "HEADER") {
-      STATE <- "END"
-      break
-    } else {
-      out <- c(out, ch)
-    }
+.niml_types <- function(ni_type) {
+  parts <- strsplit(gsub("[[:space:]]", "", ni_type), ",", fixed = TRUE)[[1L]]
+  counted <- grepl("^[0-9]+\\*", parts)
+  times <- rep(1L, length(parts))
+  times[counted] <- as.integer(sub("\\*.*$", "", parts[counted]))
+  types <- rep(sub("^[0-9]+\\*", "", parts), times)
+  unknown <- setdiff(types, names(.niml_type_bytes))
+  if (length(unknown) || !length(types)) {
+    stop("Unsupported NIML ni_type '", ni_type, "'. Supported types are ",
+         paste(names(.niml_type_bytes), collapse = ", "), ".", call. = FALSE)
   }
-  out <- paste(out, collapse = "")
-  out <- gsub("\n", "", out)
-  out <- gsub("\"", "", out)
-  out <- gsub("/", "", out)
-  .parse_niml_element(trimws(out))
+  types
 }
 
-#' Read binary NIML data
+#' @noRd
+.niml_type_bytes <- c(byte = 1L, short = 2L, int = 4L, float = 4L, double = 8L)
+
+#' Decode the body of a numeric NIML element
 #'
-#' @param fconn File connection
-#' @param meta List with ni_type, ni_dimen, ni_form attributes
-#' @return Matrix of data values
+#' @param bytes Raw vector holding the whole file
+#' @param start Offset of the first body byte
+#' @param attr Attribute list of the element
+#' @return List with `data` (rows are nodes), `types` and `end`, the offset
+#'   after the last byte used
 #' @noRd
 #' @keywords internal
-.read_niml_data <- function(fconn, meta) {
-  dtype <- meta$ni_type
-  dtype <- strsplit(as.character(dtype), "\\*")[[1]]
-  if (length(dtype) == 2) {
-    nvols <- as.integer(dtype[1])
-    type <- dtype[2]
-  } else {
-    nvols <- 1
-    type <- dtype[1]
+.read_niml_data <- function(bytes, start, attr) {
+  if (is.null(attr$ni_type) || is.null(attr$ni_dimen) ||
+      !grepl("^[0-9]+$", attr$ni_dimen)) {
+    stop("NIML data element needs 'ni_type' and a one-dimensional ",
+         "'ni_dimen'.", call. = FALSE)
   }
-  type <- switch(type,
-                 int = "integer",
-                 double = "double",
-                 float = "double")
-  nels <- as.integer(meta$ni_dimen)
+  types <- .niml_types(attr$ni_type)
+  n <- as.integer(attr$ni_dimen)
+  form <- if (is.null(attr$ni_form)) "text" else attr$ni_form
 
-  if (!is.null(meta$ni_form) && meta$ni_form == "binary.lsbfirst") {
-    allvals <- readBin(fconn, what = type, size = 4, n = nels * nvols)
-    mat <- matrix(allvals, nvols, nels)
-  } else {
-    ret <- readLines(fconn, n = nels * nvols + 1)[-1]
-    if (type == "integer") {
-      matrix(as.integer(trimws(ret)), nvols, nels)
-    } else if (type == "double") {
-      matrix(as.numeric(trimws(ret)), nvols, nels)
-    } else {
-      stop(paste("unrecognized type: ", type))
+  if (form == "text") {
+    close_tag <- grepRaw("<", bytes, offset = start, fixed = TRUE)
+    end <- if (length(close_tag)) close_tag else length(bytes) + 1L
+    txt <- rawToChar(bytes[seq_len(end - start) + start - 1L])
+    vals <- scan(text = txt, what = double(), quiet = TRUE)
+    if (length(vals) != n * length(types)) {
+      stop("NIML text element has ", length(vals), " values; expected ",
+           n * length(types), ".", call. = FALSE)
     }
+    return(list(data = matrix(vals, n, length(types), byrow = TRUE),
+                types = types, end = end))
   }
+
+  endian <- switch(form, binary.lsbfirst = "little", binary.msbfirst = "big",
+                   stop("Unsupported NIML ni_form '", form, "'. Supported ",
+                        "forms are text, binary.lsbfirst and ",
+                        "binary.msbfirst.", call. = FALSE))
+  width <- .niml_type_bytes[types]
+  end <- start + n * sum(width)
+  if (end > length(bytes) + 1) {
+    stop("NIML file ends before its binary data does.", call. = FALSE)
+  }
+  # Each record holds one node's values, in 'types' order.
+  records <- matrix(bytes[seq_len(end - start) + start - 1L], nrow = sum(width))
+  first <- cumsum(c(1L, width))
+  data <- matrix(0, n, length(types))
+  for (j in seq_along(types)) {
+    data[, j] <- readBin(
+      as.vector(records[seq(first[j], length.out = width[j]), ]),
+      what = if (types[j] %in% c("float", "double")) "double" else "integer",
+      n = n, size = width[[j]], signed = types[j] != "byte", endian = endian
+    )
+  }
+  list(data = data, types = types, end = end)
 }
 
-#' Parse next NIML element from file connection
-#'
-#' @param fconn File connection opened in binary mode
-#' @return List with label, attr, and optionally data components
-#' @noRd
-#' @keywords internal
-.parse_niml_next <- function(fconn) {
-  header <- .parse_niml_header(fconn)
-  if (!is.null(header$attr) &&
-      (header$label == "SPARSE_DATA" || header$label == "INDEX_LIST")) {
-    header$data <- .read_niml_data(fconn, header$attr)
-  }
-  # Skip to closing tag
-  STATE <- "BEGIN"
-  while (TRUE) {
-    ch <- suppressWarnings(readChar(fconn, 1))
-    if (length(ch) == 0) {
-      break
-    } else if (ch == "<" && STATE == "BEGIN") {
-      STATE <- "CLOSE_TAG"
-    } else if (ch == ">" && STATE == "CLOSE_TAG") {
-      break
-    }
-  }
-  header
-}
-
-#' Parse a NIML file
+#' Read the numeric dataset elements of a NIML file
 #'
 #' @param fname File path to NIML file
-#' @param maxels Maximum number of elements to parse
-#' @return List of parsed elements
+#' @return List of SPARSE_DATA and INDEX_LIST elements, each with label, attr,
+#'   data and types components
 #' @noRd
 #' @keywords internal
-.parse_niml_file <- function(fname, maxels = 10000) {
-  fconn <- file(fname, open = "rb")
-  on.exit(close(fconn))
-  fsize <- file.info(fname)$size
+.parse_niml_file <- function(fname) {
+  bytes <- readBin(fname, "raw", n = file.info(fname)$size)
   out <- list()
-  elcount <- 1
-  out[[elcount]] <- .parse_niml_header(fconn)
-  while (seek(fconn, where = NA) < fsize && elcount < maxels) {
-    elcount <- elcount + 1
-    el <- .parse_niml_next(fconn)
-    out[[elcount]] <- el
+  pos <- 1L
+  while (pos <= length(bytes)) {
+    open <- grepRaw("<", bytes, offset = pos, fixed = TRUE)
+    if (!length(open)) break
+    # The tag ends at the first '>' outside a quoted attribute value.
+    tag <- grepRaw("^<([^>\"']|\"[^\"]*\"|'[^']*')*>",
+                   bytes[open:min(length(bytes), open + 65535L)], value = TRUE)
+    if (!length(tag)) {
+      stop("Malformed NIML element in ", fname, call. = FALSE)
+    }
+    pos <- open + length(tag)
+    text <- rawToChar(tag[-c(1L, length(tag))])
+    if (grepl("^[/?!]", text)) next
+
+    el <- .parse_niml_element(text)
+    if (el$label %in% c("SPARSE_DATA", "INDEX_LIST")) {
+      body <- .read_niml_data(bytes, pos, el$attr)
+      out[[length(out) + 1L]] <- c(el, body[c("data", "types")])
+      pos <- body$end
+    } else if (!identical(el$attr$ni_form, "ni_group") && !grepl("/$", text)) {
+      # Skip the body of any other element; it may contain '<'.
+      close_tag <- paste0("</", el$label, ">")
+      at <- grepRaw(close_tag, bytes, offset = pos, fixed = TRUE)
+      if (length(at)) pos <- at + nchar(close_tag)
+    }
   }
   out
 }
@@ -410,29 +472,45 @@ readAFNISurfaceHeader <- function(file_name) {
 #' @noRd
 #' @keywords internal
 readNIMLSurfaceHeader <- function(file_name) {
-  # Use our fixed NIML parser instead of neuroim2's buggy one
-  p <- .parse_niml_file(file_name)
-  whdat <- which(unlist(lapply(p, "[[", "label")) == "SPARSE_DATA")
-  dmat <- if (length(whdat) > 1) {
-    t(do.call(rbind, lapply(p[[whdat]], "[[", "data")))
-  } else {
-    t(p[[whdat]]$data)
+  elements <- .parse_niml_file(file_name)
+  labels <- vapply(elements, "[[", character(1), "label")
+  sparse <- elements[labels == "SPARSE_DATA"]
+  index <- elements[labels == "INDEX_LIST"]
+  if (!length(sparse)) {
+    stop("NIML file has no SPARSE_DATA element: ", file_name, call. = FALSE)
   }
+  if (length(index) > 1L) {
+    stop("NIML file has more than one INDEX_LIST element: ", file_name,
+         call. = FALSE)
+  }
+  if (length(unique(vapply(sparse, function(x) nrow(x$data), integer(1)))) > 1L) {
+    stop("NIML SPARSE_DATA elements differ in length: ", file_name,
+         call. = FALSE)
+  }
+  dmat <- do.call(cbind, lapply(sparse, "[[", "data"))
 
-  whind <- which(unlist(lapply(p, "[[", "label")) == "INDEX_LIST")
-
-  if (length(whind) == 0) {
-    warning("readNIMLSurfaceHeader: assuming index is first column of data matrix")
-    idat <- dmat[,1]
-    dmat <- dmat[, 2:ncol(dmat)]
+  if (length(index)) {
+    idat <- index[[1L]]$data[, 1L]
   } else {
-    idat <- p[[whind]]$data[1,]
+    first <- dmat[, 1L]
+    if (ncol(dmat) > 1L && !anyNA(first) && all(first >= 0) &&
+        all(first == floor(first)) && !anyDuplicated(first)) {
+      warning("readNIMLSurfaceHeader: assuming index is first column of data matrix")
+      idat <- first
+      dmat <- dmat[, -1L, drop = FALSE]
+    } else {
+      idat <- seq_len(nrow(dmat)) - 1L
+    }
+  }
+  if (length(idat) != nrow(dmat)) {
+    stop("NIML INDEX_LIST and SPARSE_DATA differ in length: ", file_name,
+         call. = FALSE)
   }
 
   list(header_file=file_name, data_file=file_name,
        node_count=nrow(dmat), nels=ncol(dmat),
        label=neuroim2::strip_extension(NIML_SURFACE_DSET, basename(file_name)),
-       data=dmat, nodes=idat)
+       data=dmat, nodes=.check_node_column(idat, file_name))
 }
 
 
@@ -450,6 +528,7 @@ readNIMLSurfaceHeader <- function(file_name) {
 #' The output file contains node indices in the first column, followed by data values in subsequent columns.
 #' The file name is constructed by combining \code{outstem}, \code{hemi} (if provided), and the extension ".1D.dset".
 #' For NeuroSurfaceVector objects, all columns of data are written. For NeuroSurface objects, only the single data vector is written.
+#' Only the vertices listed in \code{indices(surf)} are written, one row each.
 #' The data is written without row names, column names, or quotes.
 #'
 #' @return
@@ -464,30 +543,28 @@ readNIMLSurfaceHeader <- function(file_name) {
 #' }
 #'
 #' @importFrom assertthat assert_that
-#' @importFrom utils write.table
 #' @export
 write_surf_data <- function(surf, outstem, hemi="") {
   assert_that(inherits(surf, "NeuroSurface") || inherits(surf, "NeuroSurfaceVector"))
-
-  nodes <- surf@indices - 1
 
   marker <- if (hemi == "") {
     ""
   } else {
     paste0("_", hemi)
   }
+  fname <- paste0(outstem, marker, ".1D.dset")
 
-  if (inherits(surf, "NeuroSurfaceVector")) {
-    dat <- as.matrix(surf@data)
-    out <- as.data.frame(cbind(nodes, dat))
-    fname <- paste0(outstem, marker, ".1D.dset")
-    utils::write.table(out, file=fname, row.names=FALSE, col.names=FALSE, quote=FALSE)
+  dat <- if (inherits(surf, "NeuroSurfaceVector")) {
+    # Rows of 'data' are vertices, so select the ones that hold data.
+    as.matrix(surf@data[surf@indices, , drop = FALSE])
   } else {
-    dat <- surf@data
-    out <- as.data.frame(cbind(nodes, dat))
-    fname <- paste0(outstem, marker, ".1D.dset")
-    utils::write.table(out, file=fname, row.names=FALSE, col.names=FALSE, quote=FALSE)
+    matrix(surf@data, ncol = 1L)
   }
+  # Integer nodes keep 100000 from being written as 1e+05.
+  out <- data.frame(surf@indices - 1L, dat)
+  readr::write_delim(out, fname, delim = " ", col_names = FALSE,
+                     progress = FALSE)
+  invisible(NULL)
 }
 
 
@@ -512,10 +589,25 @@ write_surf_data <- function(surf, outstem, hemi="") {
 #'   \item Freesurfer ASCII (.asc)
 #'   \item Freesurfer binary
 #'   \item GIFTI (.gii)
-#'   \item NIML Surface Dataset (.niml.dset)
+#'   \item AFNI 1D dataset (.1D.dset)
+#'   \item NIML Surface Dataset (.niml.dset), as text or as little- or
+#'     big-endian binary
 #' }
 #'
-#' The format is determined automatically from the file extension.
+#' The format is determined automatically from the file extension. A file with
+#' none of these extensions, such as \code{lh.white}, is read as a FreeSurfer
+#' binary triangle surface.
+#'
+#' FreeSurfer binary surfaces keep the coordinates stored in the file, which are
+#' relative to the centre of the source volume. When the file records that
+#' volume's geometry, the transform to scanner RAS is stored in
+#' \code{\link{surf_to_world}}, and \code{\link{vol_to_surf}} applies it.
+#' Otherwise the transform is the identity.
+#'
+#' When data are loaded, \code{indices()} of the result lists every vertex
+#' present in the data file, including vertices whose value is zero or missing.
+#' In a \code{NeuroSurfaceVector}, the rows of vertices absent from the file
+#' are zero.
 #'
 #' @examples
 #' \donttest{
@@ -556,7 +648,7 @@ read_surf  <- function(surface_name, surface_data_name=NULL, colind=NULL, nodein
 #' \donttest{
 #' # Load geometry and surface data file
 #' # geom <- read_surf_geometry("lh.white")
-#' # surf_data <- read_surf_data(geom, "lh.thickness")
+#' # surf_data <- read_surf_data(geom, "lh.thickness.1D.dset")
 #' }
 #'
 #' @export
@@ -574,40 +666,41 @@ read_surf_data  <- function(geometry, surface_data_name, colind=NULL, nodeind=NU
 #' @param rightGeometry a \code{\linkS4class{SurfaceGeometry}} instance for the right hemisphere
 #' @param leftDataNames a \code{character} vector indicating names of left-hemisphere surface data files to be mapped to geometry.
 #' @param rightDataNames a \code{character} vector indicating names of right-hemisphere surface data files to be mapped to geometry.
-#' @return A list of \code{BilatNeuroSurfaceVector} objects, one per pair of data files
+#' @return A \code{\linkS4class{BilatNeuroSurfaceVector}} whose columns are the
+#'   columns of the data files, in the order given. A vertex that is present in
+#'   only some of a hemisphere's files is \code{NA} in the columns of the others.
 #' @importFrom assertthat assert_that
 #' @export
 read_surf_data_seq <- function(leftGeometry, rightGeometry, leftDataNames, rightDataNames) {
   assert_that(length(leftDataNames) == length(rightDataNames))
+  assert_that(length(leftDataNames) > 0)
 
-  if (is.character(leftGeometry)) {
-    leftGeometry <- read_surf_geometry(leftGeometry)
+  load_hemisphere <- function(geometry, data_names) {
+    if (is.character(geometry)) {
+      geometry <- read_surf_geometry(geometry)
+    }
+    assert_that(is_surface_like(geometry))
+    parts <- lapply(data_names, function(name) {
+      load_data(NeuroSurfaceSource(geometry, name, NULL))
+    })
+    support <- sort(unique(unlist(lapply(parts, indices))))
+    columns <- lapply(parts, function(part) {
+      vals <- if (is(part, "NeuroSurfaceVector")) {
+        as.matrix(part)
+      } else {
+        x <- matrix(0, .surface_vertex_count(geometry), 1L)
+        x[indices(part), 1L] <- part@data
+        x
+      }
+      vals[setdiff(support, indices(part)), ] <- NA_real_
+      vals
+    })
+    NeuroSurfaceVector(geometry, support, do.call(cbind, columns))
   }
 
-  if (is.character(rightGeometry)) {
-    rightGeometry <- read_surf_geometry(rightGeometry)
-  }
-
-  assert_that(is_surface_like(leftGeometry))
-  assert_that(is_surface_like(rightGeometry))
-
-  ret <- lapply(1:length(leftDataNames), function(i) {
-    src1 <- NeuroSurfaceSource(leftGeometry, leftDataNames[i], NULL)
-    src2 <- NeuroSurfaceSource(rightGeometry, rightDataNames[i], NULL)
-    list(left=load_data(src1), right=load_data(src2))
-  })
-
-  lind <- ret[[1]]$left@indices
-  rind <- ret[[1]]$right@indices
-
-  ldat <- do.call(cbind, lapply(ret, function(x) x$left@data))
-  rdat <- do.call(cbind, lapply(ret, function(x) x$right@data))
-
-  left <- new("NeuroSurfaceVector", geometry=leftGeometry, indices=lind,data=ldat)
-  right <- new("NeuroSurfaceVector", geometry=rightGeometry, indices=rind,data=rdat)
-
-  ret <- new("BilatNeuroSurfaceVector", left=left, right=right)
-
+  new("BilatNeuroSurfaceVector",
+      left = load_hemisphere(leftGeometry, leftDataNames),
+      right = load_hemisphere(rightGeometry, rightDataNames))
 }
 
 
@@ -644,7 +737,12 @@ setMethod(f="read_meta_info",signature=signature(x= "FreesurferAsciiSurfaceFileD
 #' @export
 setMethod(f="read_meta_info",signature=signature(x= "FreesurferBinarySurfaceFileDescriptor"),
           def=function(x, file_name) {
-            .read_meta_info(x, file_name, readFreesurferBinaryHeader, FreesurferSurfaceGeometryMetaInfo)
+            # Binary surfaces have no fixed extension (lh.white, lh.pial, ...),
+            # so the file name cannot be matched against the descriptor.
+            if (!file.exists(file_name)) {
+              stop("Surface file not found: ", file_name, call. = FALSE)
+            }
+            FreesurferSurfaceGeometryMetaInfo(x, readFreesurferBinaryHeader(file_name))
           })
 
 #' @rdname read_meta_info-methods
@@ -668,46 +766,45 @@ setMethod(f="read_meta_info",signature=signature(x= "GIFTISurfaceFileDescriptor"
 setMethod(f="load_data", signature=c("NeuroSurfaceVectorSource"),
           def=function(x) {
 
-            geom_source <- x@geometry
-            geometry <- resolve_surface_geometry(geom_source)
-
+            nvert <- .surface_vertex_count(x@geometry)
             reader <- data_reader(x@data_meta_info,0)
 
             ## the node indices of the data file -- this could be a subset of the nodes in the surface geometry.
             nodes <- neuroim2::read_columns(reader, as.integer(0)) + 1
+            .check_nodes_in_geometry(nodes, nvert)
+
+            keep <- which(nodes %in% x@nodeind)
+            keep <- keep[order(nodes[keep])]
+            valid_nodes <- as.integer(nodes[keep])
 
             mat <- neuroim2::read_columns(reader, as.integer(x@colind))
-            nvert <- ncol(geometry@mesh$vb)
+            mat <- unname(mat[keep, , drop = FALSE])
 
-            ## check for all-zero columns
-            allzero <- apply(mat, 1, function(vals) all(vals == 0))
-
-            ## the set of valid nodes
-            keep <- (nodes %in% x@nodeind) & !allzero
-            valid_nodes <- nodes[keep]
-
-            mat <- if (nvert > length(valid_nodes) && length(valid_nodes)/nvert < .5) {
-              ## sparse matrix
-              M <- do.call(rbind, lapply(1:ncol(mat), function(i) {
-                cbind(i=valid_nodes, j=i, x=mat[keep,i])
-              }))
-
-              Matrix::sparseMatrix(i=M[,1], j=M[,2], x=M[,3], dims=c(length(nodes), ncol(mat)))
-            } else if (nvert > length(valid_nodes)) {
-              ## dense
-              m <- matrix(0, nvert, ncol(mat))
-              m[valid_nodes, 1:ncol(mat)] <- mat[keep,]
-              Matrix::Matrix(m)
+            ## Rows of the result are vertices, whatever the order of the file.
+            mat <- if (length(valid_nodes) / nvert < .5) {
+              Matrix::sparseMatrix(i = rep(valid_nodes, ncol(mat)),
+                                   j = rep(seq_len(ncol(mat)), each = nrow(mat)),
+                                   x = as.numeric(mat),
+                                   dims = c(nvert, ncol(mat)))
             } else {
-              Matrix::Matrix(mat)
+              m <- matrix(0, nvert, ncol(mat))
+              m[valid_nodes, ] <- mat
+              Matrix::Matrix(m)
             }
 
-            svec <- new("NeuroSurfaceVector", geometry=geom_source,
-                        indices=as.integer(valid_nodes), data=mat)
-
+            new("NeuroSurfaceVector", geometry=x@geometry,
+                indices=valid_nodes, data=mat)
           })
 
 
+#' @noRd
+#' @keywords internal
+.check_nodes_in_geometry <- function(nodes, vertex_count) {
+  if (length(nodes) && max(nodes) > vertex_count) {
+    stop("Data file refers to node ", max(nodes) - 1L, " (zero-based), but the ",
+         "geometry has only ", vertex_count, " vertices.", call. = FALSE)
+  }
+}
 
 
 #' @export
@@ -717,25 +814,20 @@ setMethod(f="load_data", signature=c("NeuroSurfaceSource"),
             geometry <- x@geometry
             reader <- data_reader(x@data_meta_info,as.integer(0))
             nodes <- neuroim2::read_columns(reader,as.integer(0)) + 1
+            .check_nodes_in_geometry(nodes, .surface_vertex_count(geometry))
 
             keep <- nodes %in% x@nodeind
             nodes <- nodes[keep]
 
             vals <- neuroim2::read_columns(reader, as.integer(x@colind))[,1]
-            # nvert <- ncol(geometry@mesh$vb) # No longer needed for this approach
-
-            # avals <- numeric(nvert) # No longer needed for this approach
-            # avals[nodes] <- vals[keep] # No longer needed for this approach
-
             # Pass only the read indices and their corresponding data values
-            surf <- NeuroSurface(geometry=geometry, indices = nodes, data = vals[keep])
+            NeuroSurface(geometry=geometry, indices = nodes, data = vals[keep])
           })
 
 
 
 
 #' @export
-#' @importFrom utils read.table
 #' @rdname load_data-methods
 setMethod(f="load_data", signature=c("FreesurferSurfaceGeometryMetaInfo"),
           def=function(x) {
@@ -841,9 +933,10 @@ loadGIFTISurface <- function(meta_info) {
     }
     return(NULL)
   }
-  # A length-16 numeric vector (row-major affine)
-  if (is.numeric(x) && length(x) == 16L && !is.matrix(x)) {
-    return(matrix(x, nrow = 4L, ncol = 4L, byrow = TRUE))
+  # Sixteen row-major values: a vector, or the 1x16 matrix gifti returns when
+  # the file stores the affine on a single line.
+  if (is.numeric(x) && length(x) == 16L && (!is.matrix(x) || 1L %in% dim(x))) {
+    return(matrix(as.vector(x), nrow = 4L, ncol = 4L, byrow = TRUE))
   }
   if (is.list(x)) {
     for (el in x) {
@@ -950,9 +1043,11 @@ loadGIFTISurface <- function(meta_info) {
 #'
 #' @param meta_info instance of type \code{FreesurferSurfaceGeometryMetaInfo}
 #' @param surf_to_world Optional 4x4 affine transformation matrix from surface (tkr-RAS)
-#'   coordinates to world (scanner RAS) coordinates. Defaults to identity. For proper
-#'   alignment with volumes, this transform can be computed from FreeSurfer's vox2ras-tkr
-#'   matrix (available in orig.mgz or via mri_info --vox2ras-tkr).
+#'   coordinates to world (scanner RAS) coordinates. If \code{NULL} (the default),
+#'   a binary surface uses the volume geometry recorded in the file, when it has
+#'   one, and any other surface uses the identity. ASCII surfaces do not record
+#'   it; their transform can be computed from the source volume (see
+#'   \code{mri_info --vox2ras-tkr} and \code{--vox2ras}).
 #' @details requires rgl library
 #' @return a class of type \code{SurfaceGeometry}
 #'
@@ -964,15 +1059,15 @@ loadGIFTISurface <- function(meta_info) {
 #' }
 #'
 #' @importFrom plyr rbind.fill.matrix
-#' @importFrom readr read_table
 #' @export
-loadFSSurface <- function(meta_info, surf_to_world = diag(4)) {
+loadFSSurface <- function(meta_info, surf_to_world = NULL) {
   if (!requireNamespace("rgl", quietly = TRUE)) {
     stop("Pkg rgl needed for this function to work. Please install it.",
          call. = FALSE)
   }
 
-  if (!is.matrix(surf_to_world) || nrow(surf_to_world) != 4 || ncol(surf_to_world) != 4) {
+  if (!is.null(surf_to_world) &&
+      (!is.matrix(surf_to_world) || !identical(dim(surf_to_world), c(4L, 4L)))) {
     stop("surf_to_world must be a 4x4 matrix.")
   }
 
@@ -981,18 +1076,16 @@ loadFSSurface <- function(meta_info, surf_to_world = diag(4)) {
     graph <- meshToGraph(bdat$coords, bdat$faces)
     mesh <- rgl::tmesh3d(as.vector(t(bdat$coords)), as.vector(t(bdat$faces))+1, homogeneous=FALSE)
     new("SurfaceGeometry", mesh = mesh, graph = graph, hemi = meta_info@hemi,
-        label = meta_info@label, surf_to_world = surf_to_world)
+        label = meta_info@label,
+        surf_to_world = surf_to_world %||% bdat$surf_to_world)
 
   } else {
 
     meshname <- meta_info@header_file
-    ninfo <- as.integer(strsplit(readLines(meshname, n=2)[2], " ")[[1]])
     message("loading ", meshname)
-    #asctab <- readr::read_table(meshname, skip=2, col_names=FALSE)
-    asctab <- read.table(meshname, skip=2)
-
-    vertices <- as.matrix(asctab[1:ninfo[1],1:3])
-    nodes <- as.matrix(asctab[(ninfo[1]+1):nrow(asctab),1:3])
+    adat <- readFreesurferAsciiGeometry(meshname)
+    vertices <- adat$vertices
+    nodes <- adat$nodes
 
     graph <- meshToGraph(vertices, nodes)
 
@@ -1006,7 +1099,7 @@ loadFSSurface <- function(meta_info, surf_to_world = diag(4)) {
 
     mesh <- rgl::tmesh3d(as.vector(t(vertices)), as.vector(t(nodes))+1, homogeneous=FALSE)
     new("SurfaceGeometry", mesh = mesh, graph = graph, hemi = meta_info@hemi,
-        label = meta_info@label, surf_to_world = surf_to_world)
+        label = meta_info@label, surf_to_world = surf_to_world %||% diag(4))
   }
 }
 

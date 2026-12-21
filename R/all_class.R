@@ -698,13 +698,17 @@ setClass("SurfaceGeometrySource",
 #' @export
 setClass("NeuroSurfaceSource",
          representation = representation(
-           geometry = "SurfaceGeometry",
+           geometry = "ANY",
            data_meta_info = "SurfaceDataMetaInfo",
            colind = "integer",
            nodeind = "integer"
          ),
          validity = function(object) {
            errors <- character()
+           if (!is_surface_like(object@geometry)) {
+             errors <- c(errors,
+                         "'geometry' must be a SurfaceGeometry or SurfaceSet")
+           }
            if (length(object@colind) < 1L || anyNA(object@colind) ||
                any(object@colind < 1L, na.rm = TRUE)) {
              errors <- c(errors,
@@ -733,7 +737,7 @@ setClass("NeuroSurfaceSource",
 #' A class that is used to produce a \code{\linkS4class{NeuroSurfaceVector}} instance
 #'
 #' @rdname NeuroSurfaceVectorSource-class
-#' @slot geometry a \code{\linkS4class{SurfaceGeometry}} instance
+#' @slot geometry a \code{\linkS4class{SurfaceGeometry}} or \code{SurfaceSet} instance
 #' @slot data_meta_info a \code{\linkS4class{SurfaceDataMetaInfo}} instance
 #' @slot colind the column indices vector of the surface maps to be loaded
 #'
@@ -741,7 +745,7 @@ setClass("NeuroSurfaceSource",
 #'
 #' @export
 setClass("NeuroSurfaceVectorSource", representation=
-           representation(geometry="SurfaceGeometry",
+           representation(geometry="ANY",
                           data_meta_info="SurfaceDataMetaInfo",
                           colind="integer",
                           nodeind="integer"),

@@ -13,7 +13,7 @@ A class that is used to produce a \code{\linkS4class{NeuroSurfaceVector}} instan
 \section{Slots}{
 
 \describe{
-\item{\code{geometry}}{a \code{\linkS4class{SurfaceGeometry}} instance}
+\item{\code{geometry}}{a \code{\linkS4class{SurfaceGeometry}} or \code{SurfaceSet} instance}
 
 \item{\code{data_meta_info}}{a \code{\linkS4class{SurfaceDataMetaInfo}} instance}
 
