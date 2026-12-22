@@ -28,6 +28,9 @@
 #' @param vertices Numeric matrix of vertex coordinates (\eqn{n \times 3}).
 #' @param faces Integer matrix of face indices (\eqn{m \times 3}, 1-based).
 #' @param vertex_id Integer vector of ROI labels for each vertex (length \eqn{n}).
+#'   Vertices labelled \code{NA} belong to no ROI: borders with them are found,
+#'   but they have no boundary or component count of their own. A \code{"midpoint"}
+#'   segment lying on the unlabelled side has \code{boundary_roi_id} \code{NA}.
 #' @param boundary_method One of \code{"midpoint"}, \code{"faces"},
 #'   \code{"edge_vertices"}, or \code{"smooth"}.
 #' @param verbose Logical; if \code{TRUE}, print progress messages.
@@ -143,6 +146,16 @@ find_roi_boundaries <- function(vertices,
   if (length(vertex_id) != nrow(vertices)) {
     stop("length(vertex_id) must equal nrow(vertices).")
   }
+  # Unlabelled vertices are in no ROI. They get a stand-in label that differs
+  # from every real one, so an ROI's border with them is found like any other.
+  roi_ids_all <- sort(unique(vertex_id))
+  unlabelled <- NULL
+  if (anyNA(vertex_id)) {
+    unlabelled <- if (!length(roi_ids_all)) 0L else
+      if (is.character(vertex_id)) paste0(max(roi_ids_all), "_") else
+        min(roi_ids_all) - 1L
+    vertex_id[is.na(vertex_id)] <- unlabelled
+  }
   if (any(faces < 1L) || any(faces > nrow(vertices))) {
     stop("faces must reference vertex indices between 1 and nrow(vertices).")
   }
@@ -163,8 +176,6 @@ find_roi_boundaries <- function(vertices,
       boundary_verts = NULL
     ))
   }
-
-  roi_ids_all <- sort(unique(vertex_id))
 
   if (boundary_method == "midpoint") {
     # midpoint method --------------------------------------------------------
@@ -228,6 +239,7 @@ find_roi_boundaries <- function(vertices,
                   boundary_verts = list()))
     }
 
+    if (!is.null(unlabelled)) seg_roi[seg_roi == unlabelled] <- NA
     boundary <- lapply(seq_len(nseg), function(i) {
       rbind(starts[i, ], ends[i, ])
     })
@@ -245,6 +257,13 @@ find_roi_boundaries <- function(vertices,
 
   if (verbose) message("Computing ROI boundary paths...")
   res <- roi_boundary_loops_cpp(vertices, faces, as.integer(vertex_id))
+  if (!is.null(unlabelled)) {
+    keep <- res$boundary_roi_id != unlabelled
+    for (part in c("boundary", "boundary_roi_id", "boundary_verts", "closed")) {
+      res[[part]] <- res[[part]][keep]
+    }
+    res$roi_components <- res$roi_components[res$roi_ids != unlabelled]
+  }
   res$roi_ids <- NULL
   res
 }

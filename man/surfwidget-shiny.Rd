@@ -66,7 +66,10 @@ map, or the name of one of the viewer's colour maps, such as
 \item{min, max}{For \code{updateIRange()}, the data values at the two ends
 of the colour map. For \code{updateThreshold()}, the limits of the hidden
 band: values from \code{min} to \code{max} inclusive are not coloured,
-and equal limits show every value.}
+and equal limits show every value. (Static renderers such as
+\code{\link{render_surface_rgba}} do colour a value exactly at their
+threshold.) A map drawn with the default colours keeps them centred on
+zero when its range changes.}
 
 \item{colors}{Colours to show instead of the data: one colour for all
 vertices, one per vertex (left hemisphere first when there are two), or a

@@ -92,7 +92,8 @@ setMethod("surfwidget", signature(x = "NeuroSurface"),
     if (is.null(irange)) {
       irange <- .scene_limits(NULL, list(x@data), "data")
     }
-    if (is.null(cmap)) cmap <- .ns_auto_palette(x@data, irange)
+    auto <- is.null(cmap)
+    if (auto) cmap <- .ns_auto_palette(x@data, irange)
     curv_vals <- curvature
     if (is.null(curv_vals)) {
       curv_vals <- curvature(x@geometry)
@@ -100,11 +101,21 @@ setMethod("surfwidget", signature(x = "NeuroSurface"),
     # Create a ColorMappedNeuroSurface and call its method
     color_mapped_surface <- ColorMappedNeuroSurface(x@geometry, x@indices, x@data, cmap = cmap,
                                 irange = irange, thresh=thresh)
-    surfwidget(color_mapped_surface, width, height, thresh = thresh,
-               vertexColors = vertexColors, alpha = alpha, curvature = curv_vals,
-               colorbar = colorbar, colorbar_label = colorbar_label,
-               layers = layers,
-               config = config)
+    widget <- surfwidget(color_mapped_surface, width, height, thresh = thresh,
+                         vertexColors = vertexColors, alpha = alpha,
+                         curvature = curv_vals, colorbar = colorbar,
+                         colorbar_label = colorbar_label, layers = layers,
+                         config = config)
+    # The viewer picks from these again when the range of a map with default
+    # colours changes, so that zero stays at the middle.
+    if (auto) {
+      types <- c("two_sided", "positive", "negative")
+      widget$x$autoPalette <- lapply(
+        stats::setNames(types, types),
+        function(type) .scene_color_ramp(surface_palette(type))
+      )
+    }
+    widget
   }
 )
 
@@ -644,7 +655,10 @@ updateColorMap <- function(widget, colorMap) {
 #' @param min,max For \code{updateIRange()}, the data values at the two ends
 #'   of the colour map. For \code{updateThreshold()}, the limits of the hidden
 #'   band: values from \code{min} to \code{max} inclusive are not coloured,
-#'   and equal limits show every value.
+#'   and equal limits show every value. (Static renderers such as
+#'   \code{\link{render_surface_rgba}} do colour a value exactly at their
+#'   threshold.) A map drawn with the default colours keeps them centred on
+#'   zero when its range changes.
 #'
 #' @export
 #' @rdname surfwidget-shiny

@@ -23,7 +23,8 @@ result that depended on them.
 
 * `vol_to_surf(surface_smooth_fwhm =)` delivers the requested FWHM, for widths
   of at least two edge lengths, and works with a sampler. Each surface's own
-  `surf_to_world` is applied, where the white surface's was used for both.
+  `surf_to_world` is applied, where the white surface's was used for both;
+  setting it on only one of the two is an error.
 
 * `vol_to_surf_sdf()` no longer shifts the alignment when the volume and the
   distance field have different grids.
@@ -40,7 +41,9 @@ result that depended on them.
 
 * `find_roi_boundaries("edge_vertices")` traces every boundary edge, returns
   open chains as well as loops, and reports which are `closed`. The
-  `use_cpp` argument is ignored.
+  `use_cpp` argument is ignored. With `"midpoint"`, `roi_components` counts
+  connected components instead of segments. Vertices labelled
+  `NA` belong to no ROI.
 
 * `add_surface_layer(vertices =)` colours the vertices it is given. The
   anterior view faces anterior, and labelled surfaces use each label's own

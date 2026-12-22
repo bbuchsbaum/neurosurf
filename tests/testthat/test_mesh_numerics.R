@@ -349,3 +349,29 @@ test_that("NeuroSurface and NeuroSurfaceVector combine by vertex id", {
   expected[part, ] <- full[part, ] / (100 * part)
   expect_equal(unname(as.matrix(res@data)), expected)
 })
+
+test_that("unlabelled vertices are outside every ROI", {
+  # 5 x 5 grid: ROI 1 on the left, ROI 2 on the right, the middle unlabelled.
+  id <- function(i, j) (j - 1L) * 5L + i
+  q <- expand.grid(i = 1:4, j = 1:4)
+  tri <- rbind(cbind(id(q$i, q$j), id(q$i + 1L, q$j), id(q$i, q$j + 1L)),
+               cbind(id(q$i + 1L, q$j), id(q$i + 1L, q$j + 1L), id(q$i, q$j + 1L)))
+  xyz <- cbind(rep(1:5, 5), rep(1:5, each = 5), 0)
+  roi <- rep(c(1L, 1L, NA, 2L, 2L), 5)
+  coded <- replace(roi, is.na(roi), 9L)
+
+  mid <- find_roi_boundaries(xyz, tri, roi, "midpoint")
+  expect_equal(mid$roi_components, c(1L, 1L))
+  # Same lines as when the gap has a label of its own.
+  expect_equal(mid$boundary, find_roi_boundaries(xyz, tri, coded, "midpoint")$boundary)
+  expect_true(all(mid$boundary_roi_id %in% c(1L, 2L, NA)))
+
+  edges <- find_roi_boundaries(xyz, tri, roi, "edge_vertices")
+  full <- find_roi_boundaries(xyz, tri, coded, "edge_vertices")
+  expect_equal(edges$boundary_verts, full$boundary_verts[full$boundary_roi_id != 9L])
+  expect_equal(length(edges$roi_components), 2L)
+  expect_setequal(edges$boundary_roi_id, 1:2)
+
+  flags <- find_roi_boundaries(xyz, tri, roi, "faces")$boundary
+  expect_equal(flags, find_roi_boundaries(xyz, tri, coded, "faces")$boundary)
+})

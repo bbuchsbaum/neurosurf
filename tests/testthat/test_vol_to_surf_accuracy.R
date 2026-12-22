@@ -45,10 +45,11 @@ test_that("each surface is moved by its own transform", {
   moved <- SurfaceGeometry(coords(flat_sheet(7)) - rep(shift[1:3, 4], each = 25),
                            faces(flat_sheet(7)) - 1L, "lh", surf_to_world = shift)
   mid <- (coords(flat_sheet(3)) + coords(flat_sheet(7))) / 2
-  expect_warning(
-    got <- vol_to_surf(flat_sheet(3), moved, vol, interpolation = "linear"),
-    "own transform"
-  )
+  back <- diag(4)
+  back[1:3, 4] <- c(-2, 1, 1)
+  white <- SurfaceGeometry(coords(flat_sheet(3)) - rep(back[1:3, 4], each = 25),
+                           faces(flat_sheet(3)) - 1L, "lh", surf_to_world = back)
+  got <- vol_to_surf(white, moved, vol, interpolation = "linear")
   expect_equal(got@data, tilted(mid))
 
   both <- expect_silent(vol_to_surf(moved, moved, vol, interpolation = "linear"))
@@ -229,4 +230,31 @@ test_that("vertices filled by vol_to_surf do not enter the smoothing", {
   got <- vol_to_surf(sheet, sheet, vol, interpolation = "nearest",
                      surface_smooth_fwhm = 4, fill = 0)
   expect_equal(got@data, ifelse(coords(sheet)[, 1] < 5, 0, 8))
+})
+
+test_that("the FWHM holds on meshes with obtuse triangles", {
+  n <- 61L
+  grid <- as.matrix(expand.grid(x = seq_len(n), y = seq_len(n)))
+  id <- function(i, j) (j - 1L) * n + i
+  q <- expand.grid(i = seq_len(n - 1L), j = seq_len(n - 1L))
+  faces <- rbind(cbind(id(q$i, q$j), id(q$i + 1L, q$j), id(q$i, q$j + 1L)),
+                 cbind(id(q$i + 1L, q$j), id(q$i + 1L, q$j + 1L), id(q$i, q$j + 1L)))
+  # Shear away from the diagonal so that every triangle is obtuse.
+  xyz <- cbind(grid[, 1] - 0.8 * grid[, 2], grid[, 2], 0)
+  centre <- id(31L, 31L)
+  impulse <- numeric(n * n)
+  impulse[centre] <- 1
+  h <- .ns_surface_smooth_mm(impulse, xyz, faces, 8)
+  for (axis in 1:2) {
+    variance <- sum(h * (xyz[, axis] - xyz[centre, axis])^2) / sum(h)
+    expect_lt(abs(sqrt(8 * log(2) * variance) / 8 - 1), 0.05)
+  }
+})
+
+test_that("a transform on only one surface is an error", {
+  shift <- diag(4)
+  shift[1, 4] <- 1
+  vol <- field_volume(height)
+  expect_error(vol_to_surf(flat_sheet(3, shift), flat_sheet(7), vol), "same transform on both")
+  expect_error(vol_to_surf(flat_sheet(3), flat_sheet(7, shift), vol), "same transform on both")
 })

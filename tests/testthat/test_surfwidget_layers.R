@@ -187,3 +187,12 @@ test_that("a constant map gets a scale of non-zero width", {
   expect_lt(limits[[1]], 3)
   expect_gt(limits[[2]], 3)
 })
+
+test_that("default colours travel with the widget so a new range recentres them", {
+  geom <- example_surface_geometry()
+  auto <- surfwidget(geom, data = c(-2, 0, 1, 6))
+  expect_named(auto$x$autoPalette, c("two_sided", "positive", "negative"))
+  expect_true(all(lengths(auto$x$autoPalette) >= 128L))
+  chosen <- surfwidget(geom, data = c(-2, 0, 1, 6), cmap = c("#000000", "#FFFFFF"))
+  expect_null(chosen$x$autoPalette)
+})

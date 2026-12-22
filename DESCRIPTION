@@ -37,7 +37,6 @@ Imports:
     colorplane,
     FNN,
     readr,
-    plyr,
     Rvcg,
     methods,
     gplots,

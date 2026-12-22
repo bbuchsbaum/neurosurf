@@ -88,9 +88,11 @@ get_mode <- function(v) {
   pial_xform <- surf_to_world(surf_pial)
   is_identity <- function(x) isTRUE(all.equal(x, diag(4), check.attributes = FALSE))
   if (is_identity(wm_xform) != is_identity(pial_xform)) {
-    warning("Only one of surf_wm and surf_pial has a non-identity ",
-            "'surf_to_world'. Each surface is moved by its own transform.",
-            call. = FALSE)
+    stop("Only one of surf_wm and surf_pial has a non-identity ",
+         "'surf_to_world', and each surface is moved by its own. If they ",
+         "share a coordinate system, set the same transform on both, e.g. ",
+         "surf_to_world(surf_pial) <- surf_to_world(surf_wm).",
+         call. = FALSE)
   }
   list(wm = .ns_apply_affine(wm, wm_xform),
        pial = .ns_apply_affine(pial, pial_xform))
@@ -336,11 +338,11 @@ get_mode <- function(v) {
       x = c(x_bc, x_bc, x_ac, x_ac, x_ab, x_ab), dims = c(n, n)
     ))
   }
-  # Half the cotangent of the angle opposite each edge.
+  # Half the cotangent of the angle opposite each edge. Obtuse angles give
+  # negative weights; dropping them would widen the kernel.
   weights <- symmetric(dot / area2 / 2,
                        -rowSums(ab * bc) / area2 / 2,
                        rowSums(ac * bc) / area2 / 2)
-  weights@x <- pmax(weights@x, 0)
   stiffness <- Matrix::Diagonal(x = Matrix::rowSums(weights)) - weights
 
   shared <- symmetric(area2 / 48, area2 / 48, area2 / 48)

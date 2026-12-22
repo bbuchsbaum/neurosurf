@@ -262,6 +262,21 @@
     syncExplicitColors(el, scene);
   }
 
+  // The default colours for a range, by the rule R uses: one-sided ranges get
+  // a one-sided palette, and a range spanning zero keeps the middle of the
+  // two-sided palette at zero, each half spanning its own side.
+  function centredPalette(palettes, lo, hi) {
+    if (hi <= 0) return palettes.negative;
+    if (lo >= 0) return palettes.positive;
+    var colors = palettes.two_sided;
+    var last = colors.length - 1;
+    return colors.map(function (c, i) {
+      var v = lo + (hi - lo) * i / last;
+      var t = v < 0 ? 0.5 * (v - lo) / -lo : 0.5 + 0.5 * v / hi;
+      return colors[Math.round(t * last)];
+    });
+  }
+
   // Calls act on the displayed map of every hemisphere. `scene` is this
   // widget's own record of the maps, so the colour key follows each change.
   // The colour-mapping calls return the map to view: the last of
@@ -281,11 +296,17 @@
     };
     switch (call.method) {
       case "setColorMap":
+        if (id === "data") scene.autoPalette = null;
         updateMap({ colorMap: args[0] });
         layer.colorMap = args[0];
         break;
       case "setIRange":
-        updateMap({ range: [args[0], args[1]] });
+        var updates = { range: [args[0], args[1]] };
+        if (scene.autoPalette && id === "data") {
+          updates.colorMap = centredPalette(scene.autoPalette, args[0], args[1]);
+          layer.colorMap = updates.colorMap;
+        }
+        updateMap(updates);
         layer.limits = [args[0], args[1]];
         break;
       case "setThreshold":
@@ -349,6 +370,7 @@
           if (el.__surfviewHandle) el.__surfviewHandle.dispose();
           el.__surfwidgetColors = null;
           var scene = ownScene(x.scene);
+          scene.autoPalette = x.autoPalette || null;
           el.__surfwidgetScene = scene;
           el.replaceChildren();
           el.classList.add("surfwidget-root");

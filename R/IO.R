@@ -1058,7 +1058,6 @@ loadGIFTISurface <- function(meta_info) {
 #' # geom <- loadFSSurface(meta)
 #' }
 #'
-#' @importFrom plyr rbind.fill.matrix
 #' @export
 loadFSSurface <- function(meta_info, surf_to_world = NULL) {
   if (!requireNamespace("rgl", quietly = TRUE)) {

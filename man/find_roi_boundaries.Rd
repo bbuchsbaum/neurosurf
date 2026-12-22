@@ -20,7 +20,10 @@ find_roi_boundaries(
 
 \item{faces}{Integer matrix of face indices (\eqn{m \times 3}, 1-based).}
 
-\item{vertex_id}{Integer vector of ROI labels for each vertex (length \eqn{n}).}
+\item{vertex_id}{Integer vector of ROI labels for each vertex (length \eqn{n}).
+Vertices labelled \code{NA} belong to no ROI: borders with them are found,
+but they have no boundary or component count of their own. A \code{"midpoint"}
+segment lying on the unlabelled side has \code{boundary_roi_id} \code{NA}.}
 
 \item{boundary_method}{One of \code{"midpoint"}, \code{"faces"},
 \code{"edge_vertices"}, or \code{"smooth"}.}
