@@ -22,9 +22,11 @@ This method applies smoothing to the data values associated with a \code{\linkS4
 \details{
 The smoothing process involves averaging the data values within a geodesic
 neighbourhood of each vertex.  For every vertex the function uses
-\code{\link{find_all_neighbors}} to locate all vertices within the radius
+the same search as \code{\link{find_all_neighbors}} to locate all vertices within the radius
 specified by \code{sigma}.  The smoothed value is the mean of the vertex's own
-value and those of its neighbours.  Increasing \code{sigma} results in
+value and those of its neighbours.  If \code{x} has data for only some of the
+surface vertices, the average is over the neighbours that have data.  A
+missing value at any of them gives a missing result.  Increasing \code{sigma} results in
 broader smoothing because more neighbours are included in the average.
 
 The smoothing is particularly useful when working with noisy data or when a smoother representation of the underlying signal is desired. It is commonly applied in neuroimaging to enhance visualization or prepare data for further analysis.

@@ -27,7 +27,10 @@ parcel_geodesic_centroid(
 \item{chunk_size}{Number of source vertices per Dijkstra batch.}
 
 \item{cache}{Logical; cache symmetric results when \code{targets} is NULL
-or identical to \code{vertices}.}
+or identical to \code{vertices}. Cached results are looked up by the mesh
+edges, their weights, \code{vertices} and \code{mode}. At most 256 MB is
+kept, dropping the oldest results first; see
+\code{\link{clear_geodesic_cache}}.}
 }
 \value{
 Data frame with one row per parcel unit:

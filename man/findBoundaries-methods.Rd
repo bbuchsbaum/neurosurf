@@ -15,7 +15,8 @@ findBoundaries(x, method = "midpoint", ...)
 }
 \arguments{
 \item{x}{A \code{\linkS4class{NeuroSurface}} object whose \code{data} slot
-contains integer ROI labels for each vertex.}
+contains integer ROI labels. Every vertex of the geometry needs a label;
+\code{indices} may list the vertices in any order.}
 
 \item{method}{Boundary method passed to \code{\link{find_roi_boundaries}}.
 One of \code{"midpoint"} (default, crisp single-width contours),

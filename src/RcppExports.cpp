@@ -141,15 +141,66 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
-// find_roi_boundaries_cpp
-List find_roi_boundaries_cpp(const IntegerMatrix& faces, const IntegerVector& vertex_id);
-RcppExport SEXP _neurosurf_find_roi_boundaries_cpp(SEXP facesSEXP, SEXP vertex_idSEXP) {
+// geodesic_radius_cpp
+List geodesic_radius_cpp(int n, const IntegerVector& from, const IntegerVector& to, const NumericVector& weights, const IntegerVector& sources, double radius, bool keep_distance);
+RcppExport SEXP _neurosurf_geodesic_radius_cpp(SEXP nSEXP, SEXP fromSEXP, SEXP toSEXP, SEXP weightsSEXP, SEXP sourcesSEXP, SEXP radiusSEXP, SEXP keep_distanceSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const IntegerMatrix& >::type faces(facesSEXP);
-    Rcpp::traits::input_parameter< const IntegerVector& >::type vertex_id(vertex_idSEXP);
-    rcpp_result_gen = Rcpp::wrap(find_roi_boundaries_cpp(faces, vertex_id));
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type from(fromSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type to(toSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type sources(sourcesSEXP);
+    Rcpp::traits::input_parameter< double >::type radius(radiusSEXP);
+    Rcpp::traits::input_parameter< bool >::type keep_distance(keep_distanceSEXP);
+    rcpp_result_gen = Rcpp::wrap(geodesic_radius_cpp(n, from, to, weights, sources, radius, keep_distance));
+    return rcpp_result_gen;
+END_RCPP
+}
+// geodesic_mean_cpp
+NumericVector geodesic_mean_cpp(int n, const IntegerVector& from, const IntegerVector& to, const NumericVector& weights, const IntegerVector& sources, double radius, const NumericVector& values, const LogicalVector& present);
+RcppExport SEXP _neurosurf_geodesic_mean_cpp(SEXP nSEXP, SEXP fromSEXP, SEXP toSEXP, SEXP weightsSEXP, SEXP sourcesSEXP, SEXP radiusSEXP, SEXP valuesSEXP, SEXP presentSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type from(fromSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type to(toSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type sources(sourcesSEXP);
+    Rcpp::traits::input_parameter< double >::type radius(radiusSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type values(valuesSEXP);
+    Rcpp::traits::input_parameter< const LogicalVector& >::type present(presentSEXP);
+    rcpp_result_gen = Rcpp::wrap(geodesic_mean_cpp(n, from, to, weights, sources, radius, values, present));
+    return rcpp_result_gen;
+END_RCPP
+}
+// euclidean_radius_cpp
+List euclidean_radius_cpp(const NumericMatrix& points, const IntegerVector& sources, double radius, bool keep_distance);
+RcppExport SEXP _neurosurf_euclidean_radius_cpp(SEXP pointsSEXP, SEXP sourcesSEXP, SEXP radiusSEXP, SEXP keep_distanceSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const NumericMatrix& >::type points(pointsSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type sources(sourcesSEXP);
+    Rcpp::traits::input_parameter< double >::type radius(radiusSEXP);
+    Rcpp::traits::input_parameter< bool >::type keep_distance(keep_distanceSEXP);
+    rcpp_result_gen = Rcpp::wrap(euclidean_radius_cpp(points, sources, radius, keep_distance));
+    return rcpp_result_gen;
+END_RCPP
+}
+// neighbor_matrices_cpp
+List neighbor_matrices_cpp(const IntegerVector& sources, const NumericVector& offset, const IntegerVector& j, const NumericVector& d);
+RcppExport SEXP _neurosurf_neighbor_matrices_cpp(SEXP sourcesSEXP, SEXP offsetSEXP, SEXP jSEXP, SEXP dSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerVector& >::type sources(sourcesSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type j(jSEXP);
+    Rcpp::traits::input_parameter< const NumericVector& >::type d(dSEXP);
+    rcpp_result_gen = Rcpp::wrap(neighbor_matrices_cpp(sources, offset, j, d));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -176,7 +227,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"_neurosurf_cpp_box_downsample", (DL_FUNC) &_neurosurf_cpp_box_downsample, 2},
     {"_neurosurf_compute_hull_world_cpp", (DL_FUNC) &_neurosurf_compute_hull_world_cpp, 6},
     {"_neurosurf_estimate_sdf_rigid_cpp", (DL_FUNC) &_neurosurf_estimate_sdf_rigid_cpp, 7},
-    {"_neurosurf_find_roi_boundaries_cpp", (DL_FUNC) &_neurosurf_find_roi_boundaries_cpp, 2},
+    {"_neurosurf_geodesic_radius_cpp", (DL_FUNC) &_neurosurf_geodesic_radius_cpp, 7},
+    {"_neurosurf_geodesic_mean_cpp", (DL_FUNC) &_neurosurf_geodesic_mean_cpp, 8},
+    {"_neurosurf_euclidean_radius_cpp", (DL_FUNC) &_neurosurf_euclidean_radius_cpp, 4},
+    {"_neurosurf_neighbor_matrices_cpp", (DL_FUNC) &_neurosurf_neighbor_matrices_cpp, 4},
     {"_neurosurf_roi_boundary_loops_cpp", (DL_FUNC) &_neurosurf_roi_boundary_loops_cpp, 3},
     {NULL, NULL, 0}
 };

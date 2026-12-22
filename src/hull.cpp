@@ -1,41 +1,52 @@
 #include <RcppArmadillo.h>
 #include <roptim.h>
-#include <vector>
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 // [[Rcpp::depends(RcppArmadillo, roptim)]]
 using namespace Rcpp;
 
 namespace {
 
-inline int idx3d(int i, int j, int k, int nx, int ny) {
-  return i + nx * j + nx * ny * k;
+// Linear index, computed in R_xlen_t so that long volumes do not overflow int.
+inline R_xlen_t idx3d(int i, int j, int k, int nx, int ny) {
+  return i + static_cast<R_xlen_t>(nx) *
+                 (j + static_cast<R_xlen_t>(ny) * k);
 }
 
+inline R_xlen_t voxel_count(const Rcpp::IntegerVector& dims) {
+  double n = 1.0;
+  for (int a = 0; a < 3; ++a) {
+    if (dims[a] == NA_INTEGER || dims[a] < 1) {
+      Rcpp::stop("dims must be positive");
+    }
+    n *= dims[a];
+  }
+  if (n > static_cast<double>(R_XLEN_T_MAX)) Rcpp::stop("volume is too large");
+  return static_cast<R_xlen_t>(n);
+}
+
+// Sample at the 0-based voxel coordinate (x, y, z), the convention used by
+// neuroim2::trans() and neuroim2::inverse_trans(): voxel centres are integers
+// and the grid spans [0, n - 1] on each axis.
 inline double trilinear_sample(const double* vol,
                                int nx, int ny, int nz,
-                               double gi, double gj, double gk,
+                               double x, double y, double z,
                                double outside_val) {
-  if (gi < 1.0 || gj < 1.0 || gk < 1.0 ||
-      gi > nx  || gj > ny  || gk > nz) {
+  // Written so that NaN coordinates also count as outside.
+  if (!(x >= 0.0 && y >= 0.0 && z >= 0.0 &&
+        x <= nx - 1 && y <= ny - 1 && z <= nz - 1)) {
     return outside_val;
   }
 
-  double x = gi - 1.0;
-  double y = gj - 1.0;
-  double z = gk - 1.0;
-
-  int i0 = static_cast<int>(std::floor(x));
-  int j0 = static_cast<int>(std::floor(y));
-  int k0 = static_cast<int>(std::floor(z));
-  int i1 = i0 + 1;
-  int j1 = j0 + 1;
-  int k1 = k0 + 1;
-
-  if (i0 < 0 || j0 < 0 || k0 < 0 ||
-      i1 >= nx || j1 >= ny || k1 >= nz) {
-    return outside_val;
-  }
+  // On the last plane, interpolate from the cell below it.
+  int i0 = std::max(0, std::min(static_cast<int>(x), nx - 2));
+  int j0 = std::max(0, std::min(static_cast<int>(y), ny - 2));
+  int k0 = std::max(0, std::min(static_cast<int>(z), nz - 2));
+  int i1 = std::min(i0 + 1, nx - 1);
+  int j1 = std::min(j0 + 1, ny - 1);
+  int k1 = std::min(k0 + 1, nz - 1);
 
   double dx = x - i0;
   double dy = y - j0;
@@ -160,7 +171,7 @@ public:
 //'
 //' @param vol flattened numeric array (dim = dims)
 //' @param dims integer vector length 3 (nx, ny, nz)
-//' @param grid2world 4x4 matrix mapping voxel indices to world coords
+//' @param grid2world 4x4 matrix mapping 0-based voxel indices to world coords
 //' @param thresh intensity threshold
 //' @param n_points max number of hull points (approximate)
 //' @param mask optional logical vector same length as vol; if empty, ignored
@@ -179,7 +190,7 @@ NumericMatrix compute_hull_world_cpp(NumericVector vol,
   const int nx = dims[0];
   const int ny = dims[1];
   const int nz = dims[2];
-  const int nvox = nx * ny * nz;
+  const R_xlen_t nvox = voxel_count(dims);
 
   if (vol.size() != nvox) {
     stop("vol length does not match dims product");
@@ -191,7 +202,7 @@ NumericMatrix compute_hull_world_cpp(NumericVector vol,
   for (int k = 0; k < nz; ++k) {
     for (int j = 0; j < ny; ++j) {
       for (int i = 0; i < nx; ++i) {
-        int idx = idx3d(i, j, k, nx, ny);
+        R_xlen_t idx = idx3d(i, j, k, nx, ny);
         double v = vol[idx];
         bool in = !R_IsNA(v) && (v > thresh);
         if (use_mask) {
@@ -214,9 +225,10 @@ NumericMatrix compute_hull_world_cpp(NumericVector vol,
   const int dz[6] = { 0, 0,  0, 0,  1, -1 };
 
   for (int k = 1; k < nz - 1; ++k) {
+    Rcpp::checkUserInterrupt();
     for (int j = 1; j < ny - 1; ++j) {
       for (int i = 1; i < nx - 1; ++i) {
-        int idx = idx3d(i, j, k, nx, ny);
+        R_xlen_t idx = idx3d(i, j, k, nx, ny);
         if (!inside[idx]) continue;
 
         bool boundary = false;
@@ -224,7 +236,7 @@ NumericMatrix compute_hull_world_cpp(NumericVector vol,
           int ii = i + dx[n];
           int jj = j + dy[n];
           int kk = k + dz[n];
-          int idxn = idx3d(ii, jj, kk, nx, ny);
+          R_xlen_t idxn = idx3d(ii, jj, kk, nx, ny);
           if (!inside[idxn]) {
             boundary = true;
             break;
@@ -232,9 +244,9 @@ NumericMatrix compute_hull_world_cpp(NumericVector vol,
         }
         if (!boundary) continue;
 
-        double ix = i + 1.0;
-        double iy = j + 1.0;
-        double iz = k + 1.0;
+        double ix = i;
+        double iy = j;
+        double iz = k;
 
         double x = grid2world(0,0) * ix +
                    grid2world(0,1) * iy +
@@ -298,7 +310,7 @@ Rcpp::List estimate_sdf_rigid_cpp(const arma::mat& hull_world,
   if (sdf_dim.size() != 3) {
     stop("sdf_dim must have length 3");
   }
-  if (sdf.size() != sdf_dim[0] * sdf_dim[1] * sdf_dim[2]) {
+  if (sdf.size() != voxel_count(sdf_dim)) {
     stop("sdf size does not match sdf_dim");
   }
 

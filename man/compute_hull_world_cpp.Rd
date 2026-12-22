@@ -11,7 +11,7 @@ compute_hull_world_cpp(vol, dims, grid2world, thresh, n_points, mask)
 
 \item{dims}{integer vector length 3 (nx, ny, nz)}
 
-\item{grid2world}{4x4 matrix mapping voxel indices to world coords}
+\item{grid2world}{4x4 matrix mapping 0-based voxel indices to world coords}
 
 \item{thresh}{intensity threshold}
 

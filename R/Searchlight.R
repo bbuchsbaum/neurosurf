@@ -2,6 +2,68 @@
 #' @keywords internal
 .resample <- function(x, ...) x[sample.int(length(x), ...)]
 
+# Neighbourhoods of every searchlight centre, computed once.
+#
+# Returns the number of centres `n`; `positions(k)`, the members of the k-th
+# region; and `as_region(k, positions)`, which turns them into surface vertex
+# indices carrying the attributes that the iterators document. With a
+# `nodeset`, centres are visited in the order given and regions contain nodeset
+# members only; geodesic paths may not leave the nodeset.
+.searchlight_regions <- function(surfgeom, radius, nodeset, distance_type) {
+  g <- graph(surfgeom)
+  n <- igraph::vcount(g)
+  weights <- .check_radius_search(radius, igraph::E(g)$dist)
+  edges <- .edge_matrix(g)
+  cds <- coords(surfgeom)
+  # The sphere comes from the whole surface: a nodeset may be a small patch.
+  sphere <- if (distance_type == "spherical") .sphere_params(cds)
+
+  if (is.null(nodeset)) {
+    nodeset <- seq_len(n)
+  } else {
+    nodeset <- .coerce_surface_indices(nodeset, field = "'nodeset'")
+    if (any(nodeset < 1L) || any(nodeset > n)) {
+      stop("'nodeset' contains indices outside the surface")
+    }
+    if (anyDuplicated(nodeset)) {
+      stop("'nodeset' must not contain duplicates")
+    }
+    # Renumber vertices by position in the nodeset, dropping all others.
+    edges <- matrix(match(edges, nodeset), ncol = 2L)
+    keep <- !is.na(edges[, 1L]) & !is.na(edges[, 2L])
+    edges <- edges[keep, , drop = FALSE]
+    weights <- weights[keep]
+    cds <- cds[nodeset, , drop = FALSE]
+  }
+
+  nb <- .radius_neighbors(cds, edges, weights, radius, seq_along(nodeset),
+                          distance_type, sphere, keep_distance = FALSE)
+  offset <- nb$offset
+  members <- nb$j
+
+  list(
+    n = length(nodeset),
+    # Positions of the members of region k within the nodeset.
+    positions = function(k) members[seq.int(offset[k] + 1, offset[k + 1])],
+    as_region = function(k, positions) {
+      region <- nodeset[positions]
+      attr(region, "center") <- nodeset[k]
+      attr(region, "center.index") <- nodeset[k]
+      attr(region, "length") <- length(region)
+      region
+    }
+  )
+}
+
+.searchlight_deflist <- function(regions, order) {
+  fun <- function(n) {
+    if (n < 1 || n > length(order)) stop("Index out of bounds")
+    k <- order[n]
+    regions$as_region(k, regions$positions(k))
+  }
+  deflist::deflist(fun, len = length(order))
+}
+
 #' Create a Random Searchlight iterator for surface mesh
 #'
 #' @description
@@ -13,7 +75,7 @@
 #'   metric selected by \code{distance_type} (geodesic by default).
 #'   Must be a positive numeric scalar.
 #' @param nodeset Integer vector, optional subset of surface node indices to use.
-#'   If supplied, must contain more than one index.
+#'   If supplied, must contain more than one index, without duplicates.
 #' @param as_deflist Logical, whether to return a deflist object.
 #' @param distance_type Character, the distance metric to use: \code{"geodesic"}
 #'   (the default), \code{"euclidean"}, or \code{"spherical"}. The default is
@@ -24,7 +86,10 @@
 #'
 #' @details
 #' On each call to \code{nextElem}, a set of surface nodes is returned.
-#' These nodes index into the vertices of the \code{igraph} instance.
+#' These nodes are vertex indices of \code{surfgeom}, starting with the center.
+#' The center is also stored in the attributes \code{"center"} and
+#' \code{"center.index"}. If \code{nodeset} is supplied, only its members are
+#' used, and geodesic paths may not leave it.
 #' When \code{as_deflist=TRUE}, the random ordering of centers is fixed when the
 #' object is created. Use \code{set.seed} before construction for reproducible
 #' sequences.
@@ -52,7 +117,6 @@
 #' random <- RandomSurfaceSearchlight(geom, 1.5, distance_type = "euclidean")
 #' random$nextElem()
 #'
-#' @importFrom igraph neighborhood induced_subgraph
 #' @importFrom deflist deflist
 #' @export
 RandomSurfaceSearchlight <- function(
@@ -62,74 +126,23 @@ RandomSurfaceSearchlight <- function(
   assertthat::assert_that(is.numeric(radius), radius > 0, length(radius) == 1)
   if (!is.null(nodeset)) assertthat::assert_that(length(nodeset) > 1)
   assertthat::assert_that(length(radius) == 1, radius > 0)
-  subgraph <- FALSE
-  if (is.null(nodeset)) {
-    ## use all surface nodes
-    nodeset <- nodes(surfgeom)
-    g <- surfgeom@graph
-  } else {
-    assertthat::assert_that(length(nodeset) > 0)
-    ## use supplied subset
-    g <- igraph::induced_subgraph(graph(surfgeom), nodeset)
-    subgraph <- TRUE
-  }
-
-
-  bg <- neighbor_graph(g, radius=radius, distance_type=distance_type)
-
-  nds <- as.vector(igraph::V(bg))
-  done <- logical(length(nds))
-
-  prog <- function() { sum(done)/length(done) }
+  regions <- .searchlight_regions(surfgeom, radius, nodeset, distance_type)
 
   if (as_deflist) {
-    order <- sample.int(length(nds))
-
-    # Create function to get nth element
-    fun <- function(n) {
-      if (n < 1 || n > length(order)) stop("Index out of bounds")
-      center <- order[n]
-      indices <- as.vector(igraph::neighborhood(bg, 1, nds[center])[[1]])
-
-      if (subgraph) {
-        vout <- nodeset[indices]
-        attr(vout, "center") <- nodeset[center]
-        attr(vout, "center.index") <- nodeset[center]
-        attr(vout, "length") <- length(vout)
-        vout
-      } else {
-        attr(indices, "center") <- nds[center]
-        attr(indices, "center.index") <- nds[center]
-        attr(indices, "length") <- length(indices)
-        indices
-      }
-    }
-
-    return(deflist::deflist(fun, len=length(order)))
+    return(.searchlight_deflist(regions, sample.int(regions$n)))
   }
+
+  done <- logical(regions$n)
+  prog <- function() { sum(done)/length(done) }
 
   nextEl <- function() {
     if (!all(done)) {
       ## sample from remaining nodes
       center <- .resample(which(!done), 1)
-      indices <- as.vector(igraph::neighborhood(bg, 1, nds[center])[[1]])
-      indices <- indices[!done[indices]]
-      done[indices] <<- TRUE
-
-      if (subgraph) {
-        ## index into to absolute graph nodes
-        vout <- nodeset[indices]
-        attr(vout, "center") <- nodeset[center]
-        attr(vout, "center.index") <- nodeset[center]
-        attr(vout, "length") <- length(vout)
-        vout
-      } else {
-        attr(indices, "center") <- nds[center]
-        attr(indices, "center.index") <- nds[center]
-        attr(indices, "length") <- length(indices)
-        indices
-      }
-
+      members <- regions$positions(center)
+      members <- members[!done[members]]
+      done[members] <<- TRUE
+      regions$as_region(center, members)
     } else {
       stop('StopIteration')
     }
@@ -157,7 +170,7 @@ RandomSurfaceSearchlight <- function(
 #'   metric selected by \code{distance_type} (Euclidean by default).
 #'   Must be a positive, length-one value.
 #' @param nodeset Integer vector, optional subset of surface node indices to use.
-#'   If provided, the vector must contain at least one node index.
+#'   If provided, it must contain more than one index, without duplicates.
 #' @param distance_type Character, the distance metric to use: \code{"euclidean"}
 #'   (the default), \code{"geodesic"}, or \code{"spherical"}. Note that the default
 #'   differs from \code{\link{neighbor_graph}()} and
@@ -168,7 +181,9 @@ RandomSurfaceSearchlight <- function(
 #'
 #' @details
 #' This function creates a systematic searchlight iterator, which visits each node
-#' of the surface mesh in order. The searchlight region for each node is defined
+#' of the surface mesh in order, or the members of \code{nodeset} in the order
+#' given. If \code{nodeset} is supplied, searchlights contain only its members,
+#' and geodesic paths may not leave it. The searchlight region for each node is defined
 #' by the specified radius and distance metric.
 #' The Euclidean default is retained for compatibility with existing analyses.
 #' Pass \code{distance_type} explicitly to this function and
@@ -185,74 +200,26 @@ RandomSurfaceSearchlight <- function(
 #' nodes <- searchlight$nextElem()
 #' }
 #'
-#' @importFrom igraph neighborhood induced_subgraph
 #' @export
 SurfaceSearchlight <- function(surfgeom, radius=8, nodeset=NULL, distance_type=c("euclidean", "geodesic", "spherical"), as_deflist=FALSE) {
-  assertthat::assert_that(length(radius) == 1)
   distance_type <- match.arg(distance_type)
-  g <- if (is.null(nodeset)) {
-    ## use all surface nodes
-    nodeset <- nodes(surfgeom)
-    subgraph <- FALSE
-    neurosurf::graph(surfgeom)
-  } else {
-    assertthat::assert_that(length(nodeset) > 1)
-    subgraph=TRUE
-    igraph::induced_subgraph(neurosurf::graph(surfgeom), nodeset)
-  }
+  assertthat::assert_that(is.numeric(radius), length(radius) == 1, radius > 0)
+  if (!is.null(nodeset)) assertthat::assert_that(length(nodeset) > 1)
 
-  bg <- neighbor_graph(g, radius=radius, distance_type=distance_type)
-
-  index <- 0
-
-  nds <- igraph::V(bg)
-
-  prog <- function() { index/length(nds) }
-
-  getIndex <- function() { index }
+  regions <- .searchlight_regions(surfgeom, radius, nodeset, distance_type)
 
   if (as_deflist) {
-    # Create function to get nth element
-    fun <- function(n) {
-      if (n < 1 || n > length(nds)) stop("Index out of bounds")
-      indices <- as.vector(igraph::neighborhood(bg, 1, nds[n])[[1]])
-
-      if (subgraph) {
-        indices <- nodeset[indices]
-        attr(indices, "center") <- nodeset[n]
-        attr(indices, "center.index") <- nodeset[n]
-        attr(indices, "length") <- length(indices)
-        indices
-      } else {
-        attr(indices, "center") <- nds[n]
-        attr(indices, "center.index") <- nds[n]
-        attr(indices, "length") <- length(indices)
-        indices
-      }
-    }
-
-    return(deflist::deflist(fun, len=length(nds)))
+    return(.searchlight_deflist(regions, seq_len(regions$n)))
   }
 
+  index <- 0
+  prog <- function() { index/regions$n }
+  getIndex <- function() { index }
+
   nextEl <- function() {
-    if (index < length(nds)) {
+    if (index < regions$n) {
       index <<- index + 1
-      indices <- as.vector(igraph::neighborhood(bg, 1, nds[index])[[1]])
-
-      if (subgraph) {
-        ## index into to absolute graph nodes
-        indices <- nodeset[indices]
-        attr(indices, "center") <- nodeset[index]
-        attr(indices, "center.index") <- nodeset[index]
-        attr(indices, "length") <- length(indices)
-        indices
-      } else {
-        attr(indices, "center") <- nds[index]
-        attr(indices, "center.index") <- nds[index]
-        attr(indices, "length") <- length(indices)
-        indices
-      }
-
+      regions$as_region(index, regions$positions(index))
     } else {
       stop('StopIteration')
     }

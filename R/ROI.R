@@ -78,48 +78,66 @@ setMethod(f="as.matrix", signature=signature(x = "ROISurfaceVector"), def=functi
 #'
 #' @description Creates a Region on a Surface from a radius and surface
 #'
-#' @param surf a \code{SurfaceGeometry} or \code{BrainSurface} or \code{BrainSurfaceVector}
+#' @param surf a \code{SurfaceGeometry}, \code{NeuroSurface} or
+#'   \code{NeuroSurfaceVector}
 #' @param index the index of the central surface node. Must be a numeric
-#'   integer value within \code{1:length(V(surf@graph))}.
+#'   integer value within \code{1:length(nodes(surf))}.
 #' @param radius the size in mm of the geodesic radius. Must be a single
 #'   positive numeric value.
-#' @param max_order maximum number of edges to traverse.
-#'   default is computed based on average edge length.
+#' @param max_order optional maximum number of edges between \code{index} and a
+#'   vertex of the disk. By default only \code{radius} limits the disk.
 #' @details The igraph associated with \code{surf} must have an edge
 #'   attribute named \code{dist} containing numeric weights with no
 #'   \code{NA} values.
-#' @return An \code{ROISurfaceVector} if \code{surf} is a \code{BrainSurface} or
-#'   \code{BrainSurfaceVector}, otherwise an \code{ROISurface} containing the
-#'   vertices within the specified geodesic radius.
+#' @return For a \code{SurfaceGeometry}, an \code{ROISurface} containing the
+#'   vertices closer than \code{radius} to \code{index}, nearest first. For a
+#'   \code{NeuroSurface} or \code{NeuroSurfaceVector}, an
+#'   \code{ROISurfaceVector} with one row per data column and one column per
+#'   vertex of the disk; vertices for which \code{surf} has no data are omitted.
+#' @examples
+#' geom <- example_surface_geometry()
+#' indices(SurfaceDisk(geom, index = 1, radius = 1.2))
+#'
+#' surf <- NeuroSurface(geom, indices = 1:4, data = c(10, 20, 30, 40))
+#' values(SurfaceDisk(surf, index = 1, radius = 1.2))
 #' @importFrom assertthat assert_that
 #' @importFrom igraph E V ego distances induced_subgraph V neighborhood
 #' @rdname SurfaceDisk
 #' @export
 SurfaceDisk <- function(surf, index, radius, max_order=NULL) {
+  has_data <- inherits(surf, "NeuroSurface") || inherits(surf, "NeuroSurfaceVector")
+  if (!has_data && !inherits(surf, "SurfaceGeometry")) {
+    stop("'surf' must be a SurfaceGeometry, NeuroSurface or NeuroSurfaceVector")
+  }
+  geom <- if (has_data) geometry(surf) else surf
+  g <- graph(geom)
+
   assertthat::assert_that(length(index) == 1)
   assertthat::assert_that(is.numeric(index), index %% 1 == 0)
-  assertthat::assert_that(index >= 1, index <= length(igraph::V(surf@graph)))
-  assertthat::assert_that(is.numeric(radius), radius > 0, length(radius) == 1)
+  assertthat::assert_that(index >= 1, index <= igraph::vcount(g))
+  assertthat::assert_that(is.numeric(radius), length(radius) == 1, radius > 0)
 
-  edgeWeights <- igraph::E(surf@graph)$dist
+  edgeWeights <- igraph::E(g)$dist
   assertthat::assert_that(!is.null(edgeWeights), !any(is.na(edgeWeights)))
 
-  if (is.null(max_order)) {
-    avg_weight <- mean(edgeWeights)
-    max_order <- ceiling(radius/avg_weight) + 1
-    max_order <- max(1L, max_order)
+  disk <- c(as.integer(index),
+            findNeighbors(g, index, radius, edgeWeights, max_order))
+  if (!has_data) {
+    return(ROISurface(geom, indices = disk, data = rep(1, length(disk))))
   }
 
-  cand <- as.vector(igraph::ego(surf@graph, order= max_order, nodes=index)[[1]])
-  D <- igraph::distances(surf@graph, index, cand, weights=edgeWeights, algorithm="dijkstra")
-  keep <- which(D < radius)
-
-  if (inherits(surf, "BrainSurface") || inherits(surf, "BrainSurfaceVector")) {
-    ROISurfaceVector(surf@geometry, indices=cand[keep], data=as.matrix(series(surf, keep)))
-  } else if (inherits(surf, "SurfaceGeometry")) {
-    ROISurface(surf, indices=cand[keep], rep(1, length(keep)))
+  disk <- disk[disk %in% indices(surf)]
+  if (!length(disk)) {
+    stop("'surf' has no data within 'radius' of vertex ", index)
   }
-
+  data <- if (inherits(surf, "NeuroSurfaceVector")) {
+    # One row per vertex of the geometry.
+    t(as.matrix(surf@data[disk, , drop = FALSE]))
+  } else {
+    # One value per element of indices(surf).
+    matrix(surf@data[match(disk, indices(surf))], nrow = 1L)
+  }
+  ROISurfaceVector(geom, indices = disk, data = data)
 }
 
 

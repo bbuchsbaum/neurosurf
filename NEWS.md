@@ -1,4 +1,91 @@
-# neurosurf (development version)
+# neurosurf 0.2.0
+
+First CRAN release.
+
+## Results that change
+
+These functions returned wrong values in the cases described. Reanalyse any
+result that depended on them.
+
+* `smooth()`, `conn_comp()`, `cluster_threshold()`, `findBoundaries()`,
+  `series()` and arithmetic between surface objects match data to vertices by
+  `indices`. They were wrong when a surface covered some vertices, or listed
+  them out of order.
+
+* `read_surf_data()` places multi-column data by node index, keeps vertices
+  whose values are zero or missing, and rejects nodes outside the geometry.
+  `write_surf_data()` writes one row for each vertex that holds data.
+
+* `geodesic_distance_matrix()` returns a dense matrix by default, with `Inf`
+  for unreachable pairs; `mode = "sparse"` is an error if any pair is
+  unreachable, instead of reporting zero. Its cache no longer returns the
+  distances of another mesh or weighting.
+
+* `vol_to_surf(surface_smooth_fwhm =)` delivers the requested FWHM, for widths
+  of at least two edge lengths, and works with a sampler. Each surface's own
+  `surf_to_world` is applied, where the white surface's was used for both.
+
+* `vol_to_surf_sdf()` no longer shifts the alignment when the volume and the
+  distance field have different grids.
+
+* `SurfaceDisk()` returns every vertex within the radius, and searchlights with
+  an unsorted `nodeset` return the right members. Searchlights follow the
+  order of `nodeset` and reject duplicates.
+
+* `parcel_geodesic_centroid(method = "euclidean")` returns the vertex nearest
+  the centre of the parcel.
+
+* Smoothing a geometry updates its edge lengths, so later geodesic distances
+  use the new shape. `remeshSurface()` keeps the label and transform.
+
+* `find_roi_boundaries("edge_vertices")` traces every boundary edge, returns
+  open chains as well as loops, and reports which are `closed`. The
+  `use_cpp` argument is ignored.
+
+* `add_surface_layer(vertices =)` colours the vertices it is given. The
+  anterior view faces anterior, and labelled surfaces use each label's own
+  colour.
+
+* Two-sided default palettes are centred on zero whatever the limits, so a
+  positive value is never drawn in a negative colour.
+
+* Lateral and medial views refuse a geometry whose hemisphere is not known, and
+  `surface_figure()` refuses one supplied under the wrong name.
+
+## New features
+
+* FreeSurfer binary surfaces (`lh.white`, `lh.pial` and so on) can be read.
+  Their volume geometry, when valid, is available from `surf_to_world()`.
+
+* NIML datasets may be text or binary in either byte order, with byte, short,
+  int, float or double columns in one or more elements.
+
+* `updateThreshold()`, `updateVertexColors()` and `surfwidget(vertexColors =)`
+  take effect, and the colour key follows them.
+  `updateSurfwidgetConfig()` applies the same updates from Shiny.
+
+* `laplacian()` supports `normalized`, `SurfaceDisk()` accepts data surfaces,
+  and a number may stand on the left of a comparison with a surface.
+
+* `surface_colorbar_grob()` shows `magnitude_opacity`.
+
+## Other changes
+
+* Neighbour searches, smoothing, searchlights and volume sampling are much
+  faster on large meshes. Smoothing 10,242 vertices takes hundredths of a
+  second instead of seconds.
+
+* `surfwidget()` rejects unknown arguments. Numeric operands of surface
+  arithmetic must be single values or match the data.
+
+* `map_values()` accepts named lists, `[` on a `NeuroSurfaceVector` honours
+  `drop`, and `view_surface()` accepts a camera matrix as `viewpoint`.
+
+* Loading the package leaves an `rgl.useNULL` option you have set alone.
+
+* `plyr` and `stringr` are no longer dependencies.
+
+# neurosurf 0.1.0.9002
 
 ## New features
 

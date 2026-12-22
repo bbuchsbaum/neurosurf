@@ -1,6 +1,6 @@
 ## Submission
 
-This is the first CRAN submission of neurosurf 0.1.0.
+This is the first CRAN submission of neurosurf 0.2.0.
 
 ## Dependencies
 

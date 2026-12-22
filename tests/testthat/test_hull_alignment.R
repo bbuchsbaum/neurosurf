@@ -112,7 +112,11 @@ test_that("compute_hull_world centroid respects identity grid", {
 
   hull <- compute_hull_world(vol, n_points = 200L, thresh = 0.5)
   ctr <- colMeans(hull)
-  expect_equal(ctr, c(2.5, 2.5, 2.5), tolerance = 1e-6)
+  # Voxels 2 and 3 have 0-based coordinates 1 and 2 under neuroim2's trans().
+  expect_equal(ctr, c(1.5, 1.5, 1.5), tolerance = 1e-6)
+  inside <- which(arr == 1, arr.ind = TRUE)
+  expect_equal(ctr, colMeans(neuroim2::grid_to_coord(sp, inside)),
+               tolerance = 1e-6)
 })
 
 test_that("compute_hull_world honors logical vector mask", {
@@ -174,5 +178,10 @@ test_that("estimate_sdf_rigid recovers small yaw rotation", {
 
   rz <- fit$par[6]
   expect_equal(rz, theta, tolerance = 0.12)
-  expect_lt(max(abs(fit$par[1:2])), 0.6)
+  # The volume was rotated about the ellipsoid's centre, so the fitted transform
+  # must leave that point (world coordinate 11, 11, 11) where it is. The
+  # translation parameters themselves are not near zero, because the rotation
+  # in `par` is about the world origin.
+  moved <- drop(fit$T %*% c(center - 1, 1))[1:3]
+  expect_lt(max(abs(moved - (center - 1))), 0.05)
 })

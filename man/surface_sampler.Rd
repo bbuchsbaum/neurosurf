@@ -32,7 +32,7 @@ non-zero voxels in \code{vol_template} are used.}
 Options are:
 \itemize{
 \item "midpoint" (default): original behaviour, samples at the midpoint between white and pial.
-\item "thickness": samples along the white→pial line at fractions given by \code{depth} or evenly spaced.
+\item "thickness": samples along the white-to-pial line at fractions given by \code{depth} or evenly spaced.
 \item "normal_line": samples along the vertex normal centred on the midpoint, spanning \code{radius} in both directions (or using \code{depth} offsets).
 }}
 
