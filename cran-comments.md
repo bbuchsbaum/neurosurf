@@ -11,8 +11,8 @@ name string to accommodate the pkgcheck ORCID parser.
 
 ## Source package and documentation
 
-The locally built source tarball is approximately TODO MB. Built vignette
-files total approximately TODO MB. A CI gate audits the actual tarball and
+The locally built source tarball is approximately 5.4 MB. Built vignette
+files total approximately 3.8 MB. A CI gate audits the actual tarball and
 refuses source files above 10 MB or documentation above 5 MB.
 
 The live RGL article is published on the package website only and is
@@ -46,15 +46,17 @@ The installed package directory is never a default output destination.
 
 ## Check environments and results
 
-* Local: TODO platform, R version and neuroim2 version;
-  `R CMD check --as-cran` including PDF manual: TODO errors, TODO warnings,
-  TODO notes. TODO confirm tests and the three vignette rebuilds.
+* Local: macOS arm64, R 4.5.1, CRAN neuroim2 0.19.2;
+  `R CMD check --as-cran`: 0 errors, 1 warning, 2 notes. Examples (including
+  donttest), tests, the three vignette rebuilds and the PDF manual passed.
+  The warning is local to this machine: Apple clang 21 does not recognise a
+  diagnostic pragma in R 4.5.1's own R_ext/Boolean.h.
 * The release-branch GitHub Actions workflow checks macOS and Windows
   R-release, plus Linux R-release, R-devel and oldrel-1. Its Linux release
   job checks the audited tarball and retains that source artifact and its
   hash inventory under a name containing the exact commit SHA.
   Candidate results are available at
-  https://github.com/bbuchsbaum/neurosurf/actions/workflows/R-CMD-check.yaml?query=branch%3Acran%2F0.1.0
+  https://github.com/bbuchsbaum/neurosurf/actions/workflows/R-CMD-check.yaml?query=branch%3Amaster
 
 Headless snapshot tests use a managed browser in CI and explicitly close
 the browser and temporary profile they create. Existing sessions are preserved.
@@ -62,7 +64,6 @@ the browser and temporary profile they create. Existing sessions are preserved.
 ## Notes
 
 * New submission: expected for the first submission.
-* Unable to verify current time: local check environment limitation.
 * HTML Tidy is outdated locally, so HTML manual validation was skipped;
   PDF manual generation passed. The R-generated HTML manual must still
   be validated where a current HTML Tidy is available.
