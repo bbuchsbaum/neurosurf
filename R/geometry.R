@@ -262,11 +262,13 @@ remeshSurface <- function(surfgeom, voxel_size=2, ...) {
   smesh <- Rvcg::vcgUniformRemesh(surfgeom@mesh, voxelSize=voxel_size, ...)
 
   # Extract vertices and faces from the remeshed object
-  vertices <- t(smesh$vb[1:3, ])
+  vertices <- t(smesh$vb[1:3, , drop = FALSE])
   faces <- t(smesh$it)
 
   # Create a new SurfaceGeometry object with the remeshed surface
-  new_surfgeom <- SurfaceGeometry(vert = vertices, faces = faces-1, hemi = surfgeom@hemi)
+  new_surfgeom <- SurfaceGeometry(vert = vertices, faces = faces-1, hemi = surfgeom@hemi,
+                                 label = surfgeom@label,
+                                 surf_to_world = surfgeom@surf_to_world)
 
   return(new_surfgeom)
 }
@@ -406,11 +408,14 @@ meshToGraph <- function(vertices, nodes) {
   edge3 <- as.matrix(nodes[, c(1, 3), drop = FALSE])
   edges <- rbind(edge1,edge2,edge3) + 1
 
-  gg1 <- igraph::simplify(igraph::graph_from_edgelist(edges, directed=FALSE))
+  gg1 <- igraph::simplify(
+    # The vertex count is explicit so that vertices in no face are kept.
+    igraph::make_graph(as.vector(t(edges)), n = nrow(vertices), directed = FALSE)
+  )
 
   emat <- igraph::as_edgelist(gg1)
-  v1 <- vertices[emat[,1],]
-  v2 <- vertices[emat[,2],]
+  v1 <- vertices[emat[,1], , drop = FALSE]
+  v2 <- vertices[emat[,2], , drop = FALSE]
 
   ED <- sqrt(rowSums((v1 - v2)^2))
 

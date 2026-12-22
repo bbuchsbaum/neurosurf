@@ -1,51 +1,3 @@
-
-
-
-# plotlySurface <- function(surfgeom, vals, col=brewer_pal(palette="RdBu")(9),
-#                           alpha=1,
-#                           add_normals=FALSE,
-#                           threshold=NULL,
-#                           irange=NULL,
-#                           bgcol="#D3D3D3") {
-#
-#
-#
-#   curv <- curvature(surfgeom)
-#
-#   cmat <- rbind(vals[surfgeom@mesh$it[1,]],vals[surfgeom@mesh$it[2,]],vals[surfgeom@mesh$it[3,]] )
-#   fvals <- colMeans(cmat)
-#
-#   fg_layer <- IntensityColorPlane(fvals, col,alpha=1)
-#   fg_clrs <- map_colors(fg_layer, alpha=alpha, threshold=threshold, irange=irange)
-#
-#   #bg_layer <- IntensityColorPlane(curv, c("#D3D3D3FF", "#A9A9A9FF", "#A9A9A9FF"),alpha=1)
-#   #bg_clrs <- map_colors(bg_layer, alpha=1)
-#
-#   #browser()
-#
-#
-#   #combined <- blend_colors(bg_clrs, fg_clrs, alpha=alpha)
-#   #face_cols <- as_hexcol(combined)
-#   face_cols <- as_hexcol(fg_clrs)
-#
-#   cds <- coords(surfgeom)
-#   p <- plot_ly(
-#     x = cds[,1], y=cds[,2], z = cds[,3],
-#     i = surfgeom@mesh$it[1,]-1, j =surfgeom@mesh$it[2,]-1, k = surfgeom@mesh$it[3,]-1,
-#     facecolor=face_cols,
-#     #vertexcolor=face_cols,
-#     #intensity=vals,
-#     type = "mesh3d",
-#     flatshading=TRUE
-#   )
-#   p
-#
-#
-# }
-#
-#
-#
-
 #' Convert Curvature Values to Binary Colors for Visualization
 #'
 #' @description
@@ -182,6 +134,9 @@ curv_cols_smooth <- function(vals, light = "#C8C8C8", dark = "#4D4D4D",
 }
 
 
+# Camera rotations, by hemisphere and view. Rows 1-3 are the screen-right,
+# screen-up and toward-viewer axes in RAS coordinates; each is a proper
+# rotation, so no view is a mirror image.
 #' @noRd
 #' @keywords internal
 surface_views <- list(
@@ -189,14 +144,14 @@ surface_views <- list(
   left_medial    = rbind(c(0, 1,0,0), c(0,0,1,0), c( 1,0,0,0), c(0,0,0,1)),
   left_ventral   = rbind(c(-1,0,0,0), c(0,1,0,0), c( 0,0,-1,0), c(0,0,0,1)),
   left_dorsal    = rbind(c(1,0,0,0),  c(0,1,0,0), c( 0,0,1,0),  c(0,0,0,1)),
-  left_anterior  = rbind(c(0,0,1,0),  c(0,1,0,0), c(-1,0,0,0),  c(0,0,0,1)),
+  left_anterior  = rbind(c(-1,0,0,0), c(0,0,1,0), c( 0,1,0,0),  c(0,0,0,1)),
   left_posterior = rbind(c(1,0,0,0),  c(0,0,1,0), c( 0,-1,0,0), c(0,0,0,1)),
 
   right_lateral   = rbind(c(0,1,0,0),  c(0,0,1,0), c( 1,0,0,0),  c(0,0,0,1)),
   right_medial    = rbind(c(0,-1,0,0), c(0,0,1,0), c(-1,0,0,0), c(0,0,0,1)),
   right_ventral   = rbind(c(-1,0,0,0), c(0,1,0,0), c( 0,0,-1,0), c(0,0,0,1)),
   right_dorsal    = rbind(c(1,0,0,0),  c(0,1,0,0), c( 0,0,1,0),  c(0,0,0,1)),
-  right_anterior  = rbind(c(0,0,1,0),  c(0,1,0,0), c( 1,0,0,0),  c(0,0,0,1)),
+  right_anterior  = rbind(c(-1,0,0,0), c(0,0,1,0), c( 0,1,0,0),  c(0,0,0,1)),
   right_posterior = rbind(c(1,0,0,0),  c(0,0,1,0), c( 0,-1,0,0), c(0,0,0,1))
 )
 
@@ -226,7 +181,8 @@ surface_views <- list(
 #'   base color for the surface. If `vals` or `vert_clrs` are provided, this color
 #'   is blended with the data/vertex colors. The default, \code{NULL}, shades
 #'   the surface by its curvature (sulci dark, gyri light) with
-#'   \code{\link{curv_cols_smooth}}; use \code{NA} for no base colour.
+#'   \code{\link{curv_cols_smooth}}; use \code{NA} for no base colour, which
+#'   leaves uncoloured vertices white.
 #' @param alpha A numeric value between 0 (fully transparent) and 1 (fully opaque)
 #'   controlling the overall transparency of the surface. Defaults to 1.
 #' @param add_normals Logical. If TRUE (default), surface normals are calculated
@@ -234,8 +190,9 @@ surface_views <- list(
 #' @param thresh An optional numeric vector of length 2, `c(lower, upper)`.
 #'   Values *inside* this band are not coloured, so the base colour shows
 #'   through. With a base colour, opacity ramps up over a short band past
-#'   each limit (a quarter of the larger limit's magnitude) so cluster edges
-#'   fade smoothly.
+#'   each limit (a quarter of the larger finite limit's magnitude) so cluster
+#'   edges fade smoothly. Use an infinite limit for a one-sided threshold, e.g.
+#'   \code{c(-Inf, 2)}.
 #'   Defaults to NULL (no thresholding).
 #' @param irange An optional numeric vector of length 2, `c(min, max)`. Specifies
 #'   the range of `vals` to map onto the `cmap`. Values outside this range will be
@@ -329,9 +286,10 @@ surface_views <- list(
 #' @examples
 #' \donttest{
 #' surf_geom <- example_surface_geometry()
-#' if (interactive()) {
-#'   view_surface(surf_geom, viewpoint = "lateral")
-#' }
+#' null_device <- options(rgl.useNULL = !interactive())
+#' view_surface(surf_geom, vals = 1:4, viewpoint = "lateral")
+#' rgl::close3d()
+#' options(null_device)
 #' }
 #'
 #' @seealso \code{\link[rgl]{shade3d}}, \code{\link[rgl]{spheres3d}}, \code{\link[rgl]{view3d}}, \code{\link{SurfaceGeometry}}
@@ -371,16 +329,6 @@ view_surface <- function(surfgeom, vals=NA,
     surfgeom <- get_surface(surfgeom, label)
   }
 
-  # Open a new rgl window only if not in Shiny
-  if (new_window && !rgl::rgl.useNULL()) {
-    rgl::open3d()
-  } else if (new_window) {
-    # When knitting (rgl.useNULL=TRUE), make sure we start from a clean scene
-    rgl::clear3d(type = "all")
-  }
-
-
-
   mesh <- surfgeom@mesh
   if (add_normals) {
     mesh <- rgl::addNormals(mesh)
@@ -390,21 +338,7 @@ view_surface <- function(surfgeom, vals=NA,
     mesh$vb[1:3, ] <- sweep(mesh$vb[1:3, , drop = FALSE], 1, offset, "+")
   }
 
-  viewpoint <- match.arg(viewpoint)
-
-  umat <- if (is.matrix(viewpoint)) {
-    stopifnot(nrow(viewpoint) == 4 && ncol(viewpoint) == 4)
-    viewpoint
-  } else if (surfgeom@hemi == "lh") {
-    viewpoint <- paste0("left_", viewpoint)
-    surface_views[[viewpoint]]
-  } else if (surfgeom@hemi == "rh") {
-    viewpoint <- paste0("right_", viewpoint)
-    surface_views[[viewpoint]]
-  } else {
-    warning("unknown hemisphere, default using viewpoint")
-    rgl::par3d()$userMatrix
-  }
+  umat <- .ns_view_matrix(viewpoint, surfgeom@hemi)
 
   n_vert <- nrow(coords(surfgeom))
 
@@ -452,7 +386,8 @@ view_surface <- function(surfgeom, vals=NA,
                        dark = "#8E8E8E"),
       error = function(e) "lightgray")
   }
-  if (length(bgcol) == 1 && is.na(bgcol)) {
+  no_base <- length(bgcol) == 1 && is.na(bgcol)
+  if (no_base) {
     bg_layer <- NULL
   } else {
     if (is.character(bgcol)) {
@@ -476,14 +411,22 @@ view_surface <- function(surfgeom, vals=NA,
     vertex_cols <- .ns_fade_blend(fg_hex, colorplane::as_hexcol(bg_layer),
                                   vals_use, thresh, alpha)
   } else if (maps_vals) {
+    # Without a base colour there is nothing to fade into: the threshold is a
+    # hard edge between the mapped colours and white.
     fg_layer <- colorplane::IntensityColorPlane(vals_use, cmap, alpha=1)
-    fg_clrs <- colorplane::map_colors(fg_layer, alpha=alpha, threshold=thresh, irange=irange)
-    combined <- colorplane::blend_colors(bg_layer, fg_clrs, alpha=alpha)
-    vertex_cols <- colorplane::as_hexcol(combined)
+    fg_hex <- colorplane::as_hexcol(
+      colorplane::map_colors(fg_layer, alpha=1, irange=irange))
+    vertex_cols <- .ns_fade_blend(fg_hex, rep("#FFFFFF", length(vals_use)),
+                                  vals_use, thresh, alpha, fade = 0)
   } else if (!is.null(vert_clrs)) {
+    # A vertex without a colour of its own shows the base.
+    uncoloured <- is.na(vert_clrs)
+    vert_clrs[uncoloured] <- "#FFFFFF"
     if (is.null(bg_layer)) {
       vertex_cols <- vert_clrs
     } else {
+      vert_clrs[uncoloured] <- substr(
+        colorplane::as_hexcol(bg_layer)[uncoloured], 1L, 7L)
       fg_layer <- colorplane::HexColorPlane(vert_clrs)
       combined <- colorplane::blend_colors(bg_layer, fg_layer, alpha=alpha)
       vertex_cols <- colorplane::as_hexcol(combined)
@@ -494,6 +437,15 @@ view_surface <- function(surfgeom, vals=NA,
     } else {
       rep("#FFFFFF", ncol(mesh$vb))
     }
+  }
+
+  # Every input is resolved by now, so a bad argument cannot leave an empty
+  # window behind or clear a scene the user still wants.
+  if (new_window && !rgl::rgl.useNULL()) {
+    rgl::open3d()
+  } else if (new_window) {
+    # When knitting (rgl.useNULL=TRUE), make sure we start from a clean scene
+    rgl::clear3d(type = "all")
   }
 
   rgl::par3d(mouseMode="trackball")
@@ -529,6 +481,7 @@ view_surface <- function(surfgeom, vals=NA,
                      ...)
 
   ret <- do.call(rgl::shade3d, c(list(mesh), shade_args))
+  if (is.null(umat)) umat <- rgl::par3d("userMatrix")
   rgl::view3d(fov=0, userMatrix=umat, zoom=zoom)
 
   # Add better lights for interactive scenes (studio setup).
@@ -603,6 +556,27 @@ view_surface <- function(surfgeom, vals=NA,
   }
 
   ret
+}
+
+# The 4 x 4 camera matrix for a named view or a user's own matrix; NULL, with
+# a warning, when a named view is asked of an unknown hemisphere.
+#' @noRd
+.ns_view_matrix <- function(viewpoint, hemi) {
+  if (is.matrix(viewpoint)) {
+    if (!is.numeric(viewpoint) || !identical(dim(viewpoint), c(4L, 4L)) ||
+        any(!is.finite(viewpoint))) {
+      stop("a matrix 'viewpoint' must be 4 x 4 and finite.", call. = FALSE)
+    }
+    return(viewpoint)
+  }
+  viewpoint <- match.arg(viewpoint, c("lateral", "medial", "ventral", "dorsal",
+                                      "anterior", "posterior"))
+  side <- .ns_hemi_side(hemi)
+  if (is.null(side)) {
+    warning("unknown hemisphere, default using viewpoint")
+    return(NULL)
+  }
+  surface_views[[paste0(c(lh = "left_", rh = "right_")[[side]], viewpoint)]]
 }
 
 #' Map foci coordinates to a target surface
@@ -703,9 +677,10 @@ setMethod("plot", signature=signature(x="SurfaceGeometry", y="missing"),
 #' @examples
 #' \donttest{
 #' geom <- example_surface_geometry()
-#' if (interactive()) {
-#'   plot(geom)
-#' }
+#' null_device <- options(rgl.useNULL = !interactive())
+#' plot(geom)
+#' rgl::close3d()
+#' options(null_device)
 #' }
 #'
 #' @method plot SurfaceGeometry
@@ -725,9 +700,10 @@ plot.SurfaceGeometry <- function(x, y, ...) {
 #' \donttest{
 #' geom <- example_surface_geometry()
 #' ss <- surface_set(inflated = geom)
-#' if (interactive()) {
-#'   plot(ss)
-#' }
+#' null_device <- options(rgl.useNULL = !interactive())
+#' plot(ss)
+#' rgl::close3d()
+#' options(null_device)
 #' }
 #'
 #' @method plot SurfaceSet
@@ -762,17 +738,16 @@ setMethod("plot", signature=signature(x="NeuroSurface", y="missing"),
 setMethod("plot", signature=signature(x="LabeledNeuroSurface", y="missing"),
           def=function(x,cmap=x@cols,
                        vert_clrs=NULL,
-                       irange=range(x@data, na.rm=TRUE),
-                       thresh=c(0,0),
                        alpha=1,
                        specular="black",
                        bgcol=NULL, ...) {
 
-            ind <- x@indices
-            vals <- rep(NA, length(nodes(x)))
-            vals[ind] <- x@data
+            if (is.null(vert_clrs)) {
+              vert_clrs <- rep(NA_character_, length(nodes(x@geometry)))
+              vert_clrs[x@indices] <- .ns_label_colors(x@data, cmap)
+            }
 
-            view_surface(x@geometry,vals,cmap=cmap,vert_clrs=vert_clrs, irange=irange,thresh=thresh,alpha=alpha,bgcol=bgcol,specular=specular,...)
+            view_surface(x@geometry,vals=NULL,vert_clrs=vert_clrs,alpha=alpha,bgcol=bgcol,specular=specular,...)
 
           })
 
@@ -829,96 +804,29 @@ setMethod("plot", signature=signature(x="VertexColoredNeuroSurface", y="missing"
 
           })
 
-
-
-# viewShiny <- function(surfgeom, vals=1:length(nodes(surfgeom)), col=rainbow(255, alpha = 1)) {
-#   options(rgl.useNULL = TRUE)
-#
-#   app <- shinyApp(
-#     ui = fluidPage(
-#       rgl::registerSceneChange(),
-#       sidebarLayout(
-#         sidebarPanel(
-#           sliderInput(inputId="threshold",
-#                       "Intensity Threshold:",
-#                       min = min(vals),
-#                       max = max(vals),
-#                       value = c(.45*max(vals), .55*max(vals))),
-#           sliderInput(inputId="range",
-#                       "Intensity Range:",
-#                        min = min(vals),
-#                        max = max(vals),
-#                        value = c(.02*min(vals), .98*max(vals)))
-#         ),
-#         mainPanel(h3("Surface View"),
-#                   rgl::rglwidgetOutput("surface_widget", width = "100%", height = 512))
-#       )
-#     ),
-#
-#     server = function(input, output, session) {
-#       options(rgl.useNULL=TRUE)
-#       rgl::open3d()
-#       dev <- rgl::rgl.cur()
-#       save <- options(rgl.inShiny = TRUE)
-#       on.exit(options(save))
-#
-#       session$onSessionEnded(function() {
-#         rgl::rgl.set(dev)
-#         rgl::rgl.close()
-#       })
-#
-#       #surf <- viewSurface(surfgeom, vals, col, add_normals=TRUE)
-#
-#       #start_surf <- reactiveValues(my_mesh=NULL)
-#
-#       #viewSurface(surfgeom, vals,  col)
-#       #scene1 <- scene3d()
-#
-#
-#        # observeEvent(input$threshold, {
-#        #   cat("got event \n")
-#        #   cat("thresh = ", input$threshold)
-#        #   rgl.set(dev)
-#        #   newsurf <- viewSurface(surfgeom, vals, col, add_normals=TRUE, threshold=input$threshold, irange=input$range)
-#        #   cat("newsurf id:", as.integer(newsurf))
-#        #   cat("old surf id: ", as.integer(start_surf$my_mesh))
-#        #   session$sendCustomMessage("sceneChange",
-#        #                             sceneChange("surface_widget", replace=start_surf$my_mesh, skipRedraw=TRUE))
-#        #
-#        #   start_surf$my_mesh <- newsurf
-#        #   session$onFlushed(function()
-#        #     session$sendCustomMessage("sceneChange",
-#        #                               sceneChange("surface_widget", skipRedraw = FALSE)))
-#        # })
-#
-#
-#       output$surface_widget <- rgl::renderRglwidget({
-#         rgl.set(dev)
-#
-#         cat("new thresh ", input$threshold)
-#         #viewSurface(surfgeom, vals, col, add_normals=TRUE, threshold=input$threshold, irange=input$range)
-#         #start_surf()
-#         viewSurface(surfgeom, vals, col, threshold=input$threshold, irange=input$range)
-#         scene1 <- scene3d()
-#         rglwidget(scene1, width=500, height=500)
-#         #rglwidget(scene1)
-#       })
-#     }
-#   )
-#
-#   runApp(app, launch.browser=TRUE)
-# }
-#
-#
+# One colour per label code. Codes are positions in `cols`; other codes are
+# matched in increasing order when there is exactly one colour for each.
+#' @noRd
+.ns_label_colors <- function(codes, cols) {
+  present <- sort(unique(codes[!is.na(codes)]))
+  if (all(present %in% seq_along(cols))) return(cols[codes])
+  if (length(present) == length(cols)) return(cols[match(codes, present)])
+  warning("label codes ",
+          paste(setdiff(present, seq_along(cols)), collapse = ", "),
+          " have no colour and are not drawn.", call. = FALSE)
+  codes[!codes %in% seq_along(cols)] <- NA
+  cols[codes]
+}
 
 # Per-vertex blend of foreground over base colours with a threshold fade.
+# `fade` is the fade's width as a fraction of the larger finite limit.
 #' @noRd
-.ns_fade_blend <- function(fg, bg, vals, thresh, alpha = 1) {
+.ns_fade_blend <- function(fg, bg, vals, thresh, alpha = 1, fade = 0.25) {
   a <- rep(alpha, length(vals))
   if (!is.null(thresh) && length(thresh) == 2L && any(thresh != 0)) {
-    width <- 0.25 * max(abs(thresh))
+    width <- fade * max(0, abs(thresh[is.finite(thresh)]))
     outside <- pmax(thresh[1] - vals, vals - thresh[2], 0)
-    a <- a * pmin(1, outside / width)
+    a <- a * if (width > 0) pmin(1, outside / width) else as.numeric(outside > 0)
   }
   a[!is.finite(vals)] <- 0
   f <- grDevices::col2rgb(fg) / 255

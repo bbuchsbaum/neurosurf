@@ -18,7 +18,7 @@
 \arguments{
 \item{x}{the object to extract the series from}
 
-\item{i}{the indices of the series to extract}
+\item{i}{the vertex numbers of the series to extract}
 }
 \value{
 A matrix with time points in rows and the requested vertices in
@@ -27,7 +27,8 @@ columns, i.e. \code{T x length(i)} for a \code{NeuroSurfaceVector} with
 \code{NeuroVec}. The orientation does not depend on whether \code{i} is
 stored as integer or double; a single index gives a \code{T x 1} matrix.
 For a \code{NeuroSurface} (one value per vertex) the result is a
-\code{1 x length(i)} matrix.
+\code{1 x length(i)} matrix, with \code{NA} for vertices that are not
+listed in \code{indices(x)}.
 }
 \description{
 Extracts time series data from specific vertices in a surface vector.

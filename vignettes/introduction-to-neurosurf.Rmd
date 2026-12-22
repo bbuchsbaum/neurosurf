@@ -47,7 +47,9 @@ if (!has_rgl) {
   message("Skipping vignette: rgl package not available")
 }
 
-if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("albersdown", quietly = TRUE)) ggplot2::theme_set(albersdown::theme_albers(family = params$family, preset = params$preset))
+if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("albersdown", quietly = TRUE)) {
+  old_theme <- ggplot2::theme_set(albersdown::theme_albers(family = params$family, preset = params$preset))
+}
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
@@ -61,7 +63,7 @@ knitr::opts_chunk$set(
 
 if (has_rgl) {
   # Ensure rgl widgets embed correctly
-  options(rgl.useNULL = TRUE, rgl.printRglwidget = TRUE)
+  old_options <- options(rgl.useNULL = TRUE, rgl.printRglwidget = TRUE)
   rgl::setupKnitr()       # Setup rgl hook for knitr (if needed)
 }
 
@@ -333,3 +335,8 @@ Now that you understand the core data structures, explore the visualization vign
 - the [Displaying surfaces with RGL](https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html) article — render surfaces with RGL, overlay data, and snapshot to PNG.
 - `vignette("interactive-surfaces")` — create interactive HTML widgets with `surfwidget()`.
 - `vignette("surface-figures")` — build publication-quality multi-view figures with `surface_figure()`.
+
+```{r restore, include=FALSE}
+if (exists("old_options", inherits = FALSE)) options(old_options)
+if (exists("old_theme", inherits = FALSE)) ggplot2::theme_set(old_theme)
+```

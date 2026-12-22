@@ -3,8 +3,9 @@ licensed under GPL version 2 or later, as declared in DESCRIPTION.
 
 The package also distributes these separately licensed components:
 
-* The surfview runtime: Bradley Buchsbaum (MIT), Three.js authors (MIT),
-  and the authors of colormap, fflate and lerp (MIT). Exact versions and
+* The surfview runtime (all MIT): Bradley Buchsbaum; Three.js, three.js
+  authors; colormap, ICRL; fflate, Arjun Barrett; lerp, Matt DesLauriers.
+  Exact versions and
   complete original notices are in
   htmlwidgets/lib/neurosurface/THIRD-PARTY-NOTICES.txt. The same notices
   are preserved in the JavaScript itself, including when exported in a

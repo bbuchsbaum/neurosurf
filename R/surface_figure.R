@@ -11,7 +11,7 @@
 #' graphics device; [write_surface_figure()] writes it to PNG.
 #'
 #' @param lh,rh [SurfaceGeometry] objects for the hemispheres to draw. Supply
-#'   at least one.
+#'   at least one. Each must declare the matching hemisphere.
 #' @param values Vertex values. With both hemispheres, a named list with
 #'   elements `lh`/`rh` (or `left`/`right`); with one hemisphere, a numeric
 #'   vector or a one-element named list.
@@ -95,6 +95,10 @@ surface_figure <- function(lh = NULL,
     if (!inherits(geometries[[hemi]], "SurfaceGeometry")) {
       stop("'", hemi, "' must be a SurfaceGeometry object.", call. = FALSE)
     }
+    if (!identical(.ns_hemi_side(geometries[[hemi]]@hemi), hemi)) {
+      stop("the geometry supplied as '", hemi, "' declares hemisphere '",
+           geometries[[hemi]]@hemi, "'.", call. = FALSE)
+    }
   }
 
   values <- .ns_figure_per_hemi(values, geometries, "values",
@@ -112,7 +116,7 @@ surface_figure <- function(lh = NULL,
            call. = FALSE)
     }
     limits <- range(finite)
-    if (limits[1] == limits[2]) limits <- limits + c(-1, 1) * 1e-8
+    limits <- .ns_widen_limits(limits)
   }
 
   if (is.null(palette)) palette <- .ns_default_palette(tail)
@@ -237,7 +241,8 @@ surface_figure <- function(lh = NULL,
         tail = tail,
         palette = palette,
         overlay_alpha = overlay_alpha,
-        alpha_ramp = alpha_ramp
+        alpha_ramp = alpha_ramp,
+        magnitude_opacity = panels[[1L]]$provenance$magnitude_opacity
       ),
       legend = isTRUE(legend),
       legend_title = legend_title
@@ -455,6 +460,12 @@ surface_figure <- function(lh = NULL,
   ramp <- scale$alpha_ramp %||% 0
   if (ramp > 0) {
     alpha <- alpha * pmin(1, pmax(0, (abs(v) - scale$threshold) / ramp))
+  }
+  if (!is.null(scale$magnitude_opacity)) {
+    alpha <- alpha * .ns_magnitude_alpha(
+      v, scale$magnitude_opacity, scale$limits,
+      .ns_tail_mask(scale$threshold, scale$tail)
+    )
   }
   grey <- 0.72
   rgb <- rgb * alpha + grey * (1 - alpha)
@@ -677,13 +688,13 @@ print.surface_panels <- function(x, ...) {
 #' Builds the colour bar that \code{\link{surface_figure}} draws, as a grid
 #' grob, for figures composed by hand from \code{\link{render_surface_rgba}}
 #' panels. Suprathreshold tails are drawn as separate ramps with the
-#' threshold gap between them, and an opacity ramp above the threshold is
-#' shown in the key as it appears on the cortex.
+#' threshold gap between them, and fading (\code{alpha_ramp} or
+#' \code{magnitude_opacity}) is shown in the key as it appears on the cortex.
 #'
 #' @param x A \code{surface_rgba} panel whose colour scale the key should
 #'   show, or \code{NULL} to give the scale explicitly.
-#' @param limits,threshold,tail,palette,overlay_alpha,alpha_ramp The colour
-#'   scale, as for \code{\link{render_surface_rgba}}. Taken from \code{x}
+#' @param limits,threshold,tail,palette,overlay_alpha,alpha_ramp,magnitude_opacity
+#'   The colour scale, as for \code{\link{render_surface_rgba}}. Taken from \code{x}
 #'   when it is supplied.
 #' @param title Text set beside the bar, typically the statistic.
 #' @return A grid grob. Draw it with \code{grid::grid.draw()} in a viewport
@@ -698,7 +709,8 @@ surface_colorbar_grob <- function(x = NULL, limits = NULL, threshold = 0,
                                   tail = c("two_sided", "positive",
                                            "negative"),
                                   palette = NULL, overlay_alpha = 1,
-                                  alpha_ramp = 0, title = NULL) {
+                                  alpha_ramp = 0, title = NULL,
+                                  magnitude_opacity = NULL) {
   if (!is.null(x)) {
     if (!inherits(x, "surface_rgba")) {
       stop("'x' must be a surface_rgba panel or NULL.", call. = FALSE)
@@ -710,8 +722,10 @@ surface_colorbar_grob <- function(x = NULL, limits = NULL, threshold = 0,
     palette <- prov$palette
     overlay_alpha <- prov$overlay_alpha %||% 1
     alpha_ramp <- prov$alpha_ramp %||% 0
+    magnitude_opacity <- prov$magnitude_opacity
   } else {
     tail <- match.arg(tail)
+    magnitude_opacity <- .scene_magnitude_opacity(magnitude_opacity)
   }
   if (!is.numeric(limits) || length(limits) != 2L ||
       !all(is.finite(limits)) || limits[1] >= limits[2]) {
@@ -720,7 +734,8 @@ surface_colorbar_grob <- function(x = NULL, limits = NULL, threshold = 0,
   }
   scale <- list(limits = limits, threshold = threshold, tail = tail,
                 palette = palette %||% .ns_default_palette(tail),
-                overlay_alpha = overlay_alpha, alpha_ramp = alpha_ramp)
+                overlay_alpha = overlay_alpha, alpha_ramp = alpha_ramp,
+                magnitude_opacity = magnitude_opacity)
   .ns_figure_colorbar_grob(scale, title)
 }
 
@@ -751,6 +766,13 @@ print.surface_figure <- function(x, ...) {
 #' @param scale Multiplier applied to the figure's pixel dimensions.
 #' @return The normalized path, invisibly.
 #'
+#' @examples
+#' geom <- example_surface_geometry()
+#' fig <- surface_figure(lh = geom, values = c(-2, -1, 1, 2),
+#'                       views = "lateral", panel_width = 120,
+#'                       panel_height = 90, antialias = 1)
+#' file <- write_surface_figure(fig, tempfile(fileext = ".png"))
+#' unlink(file)
 #' @seealso [surface_figure()], [write_surface_rgba()] for single panels.
 #' @export
 write_surface_figure <- function(x, file, scale = 1) {

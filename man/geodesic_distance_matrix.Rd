@@ -9,7 +9,7 @@ geodesic_distance_matrix(
   vertices = NULL,
   targets = NULL,
   weights = NULL,
-  mode = c("sparse", "dense"),
+  mode = c("dense", "sparse"),
   chunk_size = 2000,
   cache = TRUE,
   cache_key = NULL,
@@ -28,24 +28,35 @@ all vertices.}
 
 \item{weights}{Optional numeric edge weights (defaults to \code{E(g)$dist}).}
 
-\item{mode}{Output mode: \code{"sparse"} (default, \code{dgCMatrix}) or
-\code{"dense"}.}
+\item{mode}{Output mode: \code{"dense"} (default, a base matrix) or
+\code{"sparse"} (\code{dgCMatrix}).}
 
 \item{chunk_size}{Number of source vertices per Dijkstra batch.}
 
 \item{cache}{Logical; cache symmetric results when \code{targets} is NULL
-or identical to \code{vertices}.}
+or identical to \code{vertices}. Cached results are looked up by the mesh
+edges, their weights, \code{vertices} and \code{mode}. At most 256 MB is
+kept, dropping the oldest results first; see
+\code{\link{clear_geodesic_cache}}.}
 
-\item{cache_key}{Optional manual cache key.}
+\item{cache_key}{Optional label added to the cache lookup, to keep otherwise
+identical queries apart.}
 
 \item{algorithm}{Only "dijkstra" is currently implemented.}
 }
 \value{
-A distance matrix (sparse or dense) of size
+A distance matrix (dense or sparse) of size
 \code{length(vertices) x length(targets)}.
 }
 \description{
 All-pairs geodesic distance matrix (chunked)
+}
+\details{
+Pairs with no connecting path have distance \code{Inf}. A sparse
+matrix would read as 0 there, so \code{mode = "sparse"} is an error if any
+requested pair is unreachable. Every pair is stored in either mode: sparse
+output is a class for downstream code that needs it, and takes more memory
+than dense output, not less.
 }
 \examples{
 geom <- example_surface_geometry()

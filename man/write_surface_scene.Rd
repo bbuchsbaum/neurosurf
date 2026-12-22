@@ -29,6 +29,19 @@ surfview runtime, and content-addressed binary assets. With
 \code{self_contained = TRUE}, it inlines the runtime and assets into one HTML
 file. Neither mode requires a runtime network connection.
 }
+\examples{
+scene <- surface_scene(
+  example_surface_geometry(),
+  layers = surface_layer("statistic", c(-2, -1, 1, 2), limits = c(-2, 2)),
+  id = "example",
+  fallback = "Statistic on a small example surface.",
+  alt_text = "Example surface coloured by statistic."
+)
+folder <- tempfile("report")
+page <- write_surface_scene(scene, folder)
+list.files(folder)
+unlink(folder, recursive = TRUE)
+}
 \seealso{
 \code{\link{surface_scene}}, \code{\link{surfwidget}}
 }

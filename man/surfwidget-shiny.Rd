@@ -4,6 +4,7 @@
 \alias{surfwidgetOutput}
 \alias{renderSurfwidget}
 \alias{updateSurfwidgetConfig}
+\alias{updateColorMap}
 \alias{updateIRange}
 \alias{updateThreshold}
 \alias{updateVertexColors}
@@ -17,6 +18,8 @@ surfwidgetOutput(outputId, width = "100\%", height = "400px")
 renderSurfwidget(expr, env = parent.frame(), quoted = FALSE)
 
 updateSurfwidgetConfig(session, id, config)
+
+updateColorMap(widget, colorMap)
 
 updateIRange(widget, min, max)
 
@@ -48,34 +51,54 @@ is useful if you want to save an expression in a variable.}
 
 \item{id}{The ID of the surfwidget output.}
 
-\item{config}{A list of configuration options to update. See \code{\link{surfwidget}} for details on available options.}
+\item{config}{A named list of changes. \code{colorMap}, \code{irange},
+\code{thresh}, \code{alpha}, \code{vertexColors} and \code{zoom} act as
+the matching \code{update*} function does; \code{vertexColors = NULL}
+returns to the data colouring. Other entries are the
+\code{\link{surfwidget}} \code{config} options.}
 
-\item{widget}{A surfwidget htmlwidget object.}
+\item{widget}{A surfwidget object as returned by \code{\link{surfwidget}}.}
 
-\item{min}{Numeric lower bound of the threshold.}
+\item{colorMap}{A vector of at least two colours defining the new colour
+map, or the name of one of the viewer's colour maps, such as
+\code{"viridis"}.}
 
-\item{max}{Numeric upper bound of the threshold.}
+\item{min, max}{For \code{updateIRange()}, the data values at the two ends
+of the colour map. For \code{updateThreshold()}, the limits of the hidden
+band: values from \code{min} to \code{max} inclusive are not coloured,
+and equal limits show every value. (Static renderers such as
+\code{\link{render_surface_rgba}} do colour a value exactly at their
+threshold.) A map drawn with the default colours keeps them centred on
+zero when its range changes.}
 
-\item{colors}{A vector of colors to apply to each vertex.}
+\item{colors}{Colours to show instead of the data: one colour for all
+vertices, one per vertex (left hemisphere first when there are two), or a
+list with elements \code{left} and \code{right}. \code{NA} leaves the
+anatomy showing, a colour with an alpha channel is blended over it, and
+\code{NULL} returns to the data colouring.}
 
 \item{alpha}{Numeric opacity value between 0 (transparent) and 1 (opaque).}
 
-\item{zoom}{Numeric zoom factor.}
+\item{zoom}{Camera distance from the surface, in surface units; smaller
+values are closer.}
 
-\item{speed}{Numeric rotation speed.}
+\item{speed}{Numeric rotation speed; the viewer's default is 2.}
 }
 \value{
 For \code{surfwidgetOutput}, a Shiny UI element for displaying the widget.
 For \code{renderSurfwidget}, a server-side render function.
-For \code{updateSurfwidgetConfig}, \code{updateIRange}, \code{updateThreshold},
+For \code{updateColorMap}, \code{updateIRange}, \code{updateThreshold},
 \code{updateVertexColors}, \code{updateAlpha}, \code{updateZoom}, and
-\code{updateRotationSpeed}, the modified widget object (invisibly).
+\code{updateRotationSpeed}, the modified widget. For
+\code{updateSurfwidgetConfig}, \code{NULL}, invisibly.
 }
 \description{
 Output and render functions for using surfwidget within Shiny
 applications and interactive Rmd documents.
 
-Update the configuration of an existing surfwidget.
+Change a widget that is already displayed in a Shiny application.
+
+Change the color map used by an existing surfwidget.
 
 Modify the minimum and maximum values used for data mapping.
 
@@ -83,13 +106,32 @@ Set the threshold limits for showing surface data.
 
 Replace the per-vertex colors of an existing surfwidget.
 
-Adjust the overall opacity of an existing surfwidget.
+Adjust the overlay opacity of an existing surfwidget.
 
 Adjust the zoom level of a surfwidget widget.
 
-Change the automatic rotation speed of a surfwidget widget.
+Change how fast a surfwidget turns when it is dragged.
 }
 \details{
-Sends a custom message of type \code{"neurosurf-surfwidget-config"} to update the widget configuration on the client.
+The \code{update*} functions return a modified widget: call them
+before the widget is displayed, or inside \code{renderSurfwidget()}. They
+act on the displayed map of every hemisphere, and the colour key follows.
+\code{updateSurfwidgetConfig()} instead changes a widget already on the
+page of a running Shiny application.
+
+Explicit vertex colours stand in for the displayed map and hide its
+colour key, since they have no scale. The last instruction wins:
+\code{updateColorMap()}, \code{updateIRange()} and
+\code{updateThreshold()} return to colouring by data, as does
+\code{updateVertexColors(widget, NULL)}. \code{updateAlpha()} applies to
+whichever is shown. In a scene with several maps, the colours show only
+while the map they replaced is selected.
 }
-\keyword{internal}
+\examples{
+geom <- example_surface_geometry()
+widget <- surfwidget(geom, data = c(-2, -1, 1, 2))
+widget <- updateThreshold(widget, -1.5, 1.5)
+widget <- updateColorMap(widget, c("blue", "white", "red"))
+# Explicit colours; NA leaves the anatomy showing
+coloured <- updateVertexColors(widget, c("red", "blue", NA, "gold"))
+}

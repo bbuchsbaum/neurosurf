@@ -16,7 +16,9 @@ read_surf_data_seq(leftGeometry, rightGeometry, leftDataNames, rightDataNames)
 \item{rightDataNames}{a \code{character} vector indicating names of right-hemisphere surface data files to be mapped to geometry.}
 }
 \value{
-A list of \code{BilatNeuroSurfaceVector} objects, one per pair of data files
+A \code{\linkS4class{BilatNeuroSurfaceVector}} whose columns are the
+columns of the data files, in the order given. A vertex that is present in
+only some of a hemisphere's files is \code{NA} in the columns of the others.
 }
 \description{
 Load one or more surface datasets for both left and right hemispheres.

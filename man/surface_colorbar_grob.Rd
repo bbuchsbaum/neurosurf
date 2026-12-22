@@ -12,15 +12,15 @@ surface_colorbar_grob(
   palette = NULL,
   overlay_alpha = 1,
   alpha_ramp = 0,
-  title = NULL
+  title = NULL,
+  magnitude_opacity = NULL
 )
 }
 \arguments{
 \item{x}{A \code{surface_rgba} panel whose colour scale the key should
 show, or \code{NULL} to give the scale explicitly.}
 
-\item{limits, threshold, tail, palette, overlay_alpha, alpha_ramp}{The colour
-scale, as for \code{\link{render_surface_rgba}}. Taken from \code{x}
+\item{limits, threshold, tail, palette, overlay_alpha, alpha_ramp, magnitude_opacity}{The colour scale, as for \code{\link{render_surface_rgba}}. Taken from \code{x}
 when it is supplied.}
 
 \item{title}{Text set beside the bar, typically the statistic.}
@@ -33,8 +33,8 @@ about 12 mm tall.
 Builds the colour bar that \code{\link{surface_figure}} draws, as a grid
 grob, for figures composed by hand from \code{\link{render_surface_rgba}}
 panels. Suprathreshold tails are drawn as separate ramps with the
-threshold gap between them, and an opacity ramp above the threshold is
-shown in the key as it appears on the cortex.
+threshold gap between them, and fading (\code{alpha_ramp} or
+\code{magnitude_opacity}) is shown in the key as it appears on the cortex.
 }
 \examples{
 key <- surface_colorbar_grob(limits = c(-4, 4), threshold = 1.5,

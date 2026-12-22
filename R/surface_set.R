@@ -33,6 +33,11 @@ setClass("SurfaceSet",
     if (length(unique(hemis)) > 1) {
       errors <- c(errors, "all geometries must share the same hemisphere")
     }
+    side <- .hemisphere_side(object@hemi)
+    geometry_side <- .hemisphere_side(unique(hemis))
+    if (!is.na(side) && !is.na(geometry_side) && side != geometry_side) {
+      errors <- c(errors, "'hemi' must match the hemisphere of the geometries")
+    }
     # shared vertex count
     nv <- vapply(object@surfaces, function(g) ncol(g@mesh$vb), integer(1))
     if (length(unique(nv)) > 1) {
@@ -128,6 +133,10 @@ surface_labels <- function(x) {
 #' @rdname SurfaceSet-class
 #' @export
 setMethod("geometry", signature(x = "SurfaceSet"), function(x) get_surface(x))
+
+#' @rdname SurfaceSet-class
+#' @export
+setMethod("coords", signature(x = "SurfaceSet"), function(x) coords(get_surface(x)))
 
 #' @param x a `SurfaceSet`
 #' @param ... additional arguments forwarded to the underlying geometry method

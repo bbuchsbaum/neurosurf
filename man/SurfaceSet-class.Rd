@@ -4,6 +4,7 @@
 \name{SurfaceSet-class}
 \alias{SurfaceSet-class}
 \alias{geometry,SurfaceSet-method}
+\alias{coords,SurfaceSet-method}
 \alias{vertices,SurfaceSet-method}
 \alias{faces,SurfaceSet-method}
 \alias{nodes,SurfaceSet-method}
@@ -12,6 +13,8 @@
 \title{SurfaceSet: bundle multiple surface variants for one hemisphere}
 \usage{
 \S4method{geometry}{SurfaceSet}(x)
+
+\S4method{coords}{SurfaceSet}(x)
 
 \S4method{vertices}{SurfaceSet}(x, ...)
 

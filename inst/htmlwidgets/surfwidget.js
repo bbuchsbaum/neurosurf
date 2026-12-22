@@ -47,24 +47,28 @@
   // the text legend.
   function renderColorbar(el, scene) {
     var toolbar = el.querySelector(".surfview-report-controls");
-    var select = toolbar && toolbar.querySelector("select");
     if (!toolbar || !scene || !scene.layers) return;
     var bar = toolbar.querySelector(".surfwidget-colorbar");
     var text = Array.prototype.find.call(
       toolbar.querySelectorAll(":scope > span[aria-live]"),
       function (s) { return !s.style.color; }
     );
-    var id = select && select.value ? select.value : scene.selectedLayer;
+    var id = displayedLayerId(el, scene);
     var layer = scene.layers[id];
     var colors = layer && layer.colorMap;
     if (typeof colors === "string") colors = [colors];
     var lim = layer && layer.limits;
     if (!layer || !Array.isArray(colors) || colors.length < 2 || !lim ||
-        !(lim[1] > lim[0])) {
+        !(lim[1] > lim[0]) || explicitColorsShown(el, id)) {
       if (bar) bar.hidden = true;
-      if (text) text.classList.remove("surfwidget-visually-hidden");
+      if (text) {
+        text.classList.remove("surfwidget-visually-hidden");
+        // Explicit vertex colours have no scale, so no range is announced.
+        text.style.display = explicitColorsShown(el, id) ? "none" : "";
+      }
       return;
     }
+    if (text) text.style.display = "";
     if (!bar) {
       bar = document.createElement("span");
       bar.className = "surfwidget-colorbar";
@@ -86,9 +90,15 @@
       return c + " " + (100 * i / (colors.length - 1)).toFixed(2) + "%";
     }).join(", ");
     var thr = layer.threshold;
-    var gap = Array.isArray(thr) && thr.length === 2 && thr[1] > thr[0] &&
-      thr[0] > lim[0] && thr[1] < lim[1] ? [pos(thr[0]), pos(thr[1])] : null;
-    var ticks = gap ? [lim[0], thr[0], thr[1], lim[1]] : [lim[0], lim[1]];
+    // The hidden band, clipped to the scale: a one-sided threshold reaches
+    // past one end of it.
+    var band = Array.isArray(thr) && thr.length === 2 && thr[1] > thr[0]
+      ? [Math.max(thr[0], lim[0]), Math.min(thr[1], lim[1])] : null;
+    var gap = band && band[1] > band[0] ? [pos(band[0]), pos(band[1])] : null;
+    var ticks = [lim[0]];
+    if (gap && band[0] > lim[0]) ticks.push(band[0]);
+    if (gap && band[1] < lim[1]) ticks.push(band[1]);
+    ticks.push(lim[1]);
     if (!gap && lim[0] < 0 && lim[1] > 0) ticks.splice(1, 0, 0);
     var title = (layer.legend && layer.legend.title) || layer.label || id;
     bar.replaceChildren();
@@ -127,7 +137,10 @@
     if (select && !select.__surfwidgetColorbar) {
       select.__surfwidgetColorbar = true;
       select.addEventListener("change", function () {
-        setTimeout(function () { renderColorbar(el, scene); }, 0);
+        setTimeout(function () {
+          syncExplicitColors(el, scene);
+          renderColorbar(el, scene);
+        }, 0);
       });
     }
   }
@@ -146,19 +159,172 @@
     if (w > 0 && h > 0) handle.resize(w, h);
   }
 
-  function applyCall(handle, call) {
-    if (!handle.viewer || !call || !call.method) return;
+  // The map the reader sees: the toolbar's choice, or the authored one.
+  function displayedLayerId(el, scene) {
+    var select = el.querySelector(".surfview-report-controls select");
+    return select && select.value ? select.value : scene.selectedLayer;
+  }
+
+  function eachSurface(handle, fn) {
+    handle.viewer.surfaces.forEach(function (surface, id) { fn(surface, id); });
+  }
+
+  var VERTEX_COLOR_LAYER = "surfwidget-vertex-colors";
+
+  function explicitColorsShown(el, id) {
+    return !!el.__surfwidgetColors && el.__surfwidgetColors.layerId === id;
+  }
+
+  // Explicit colours stand in for one map: they show, and that map is
+  // transparent, only while it is the displayed one.
+  function syncExplicitColors(el, scene) {
+    var handle = el.__surfviewHandle;
+    var state = el.__surfwidgetColors;
+    if (!handle || !handle.viewer || !state) return;
+    var shown = explicitColorsShown(el, displayedLayerId(el, scene));
+    eachSurface(handle, function (surface) {
+      if (surface.getLayer(VERTEX_COLOR_LAYER)) {
+        surface.updateLayer(VERTEX_COLOR_LAYER,
+          { visible: shown, opacity: scene.layers[state.layerId].opacity });
+      }
+      if (surface.getLayer(state.layerId)) {
+        surface.updateLayer(state.layerId, { opacity: 0 });
+      }
+    });
+  }
+
+  function clearExplicitColors(el, scene) {
+    var handle = el.__surfviewHandle;
+    var state = el.__surfwidgetColors;
+    if (!state) return;
+    el.__surfwidgetColors = null;
+    eachSurface(handle, function (surface) {
+      if (surface.getLayer(VERTEX_COLOR_LAYER)) {
+        surface.removeLayer(VERTEX_COLOR_LAYER);
+      }
+      if (surface.getLayer(state.layerId)) {
+        surface.updateLayer(state.layerId,
+          { opacity: scene.layers[state.layerId].opacity });
+      }
+    });
+  }
+
+  // "#RRGGBB[AA]" to four numbers in [0, 1]; null is transparent.
+  function parseColor(color, out, offset) {
+    if (color === null || color === undefined) return;
+    var match = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
+    if (!match) throw new Error("invalid vertex colour: " + color);
+    var rgb = parseInt(match[1], 16);
+    out[offset] = (rgb >> 16) / 255;
+    out[offset + 1] = ((rgb >> 8) & 255) / 255;
+    out[offset + 2] = (rgb & 255) / 255;
+    out[offset + 3] = match[2] ? parseInt(match[2], 16) / 255 : 1;
+  }
+
+  // `colors` maps a hemisphere id to one colour per vertex. A flat array
+  // runs through the hemispheres in scene order (left, then right). A single
+  // colour covers every vertex.
+  function setVertexColors(el, scene, colors) {
+    var handle = el.__surfviewHandle;
+    if (colors === null || colors === undefined) {
+      clearExplicitColors(el, scene);
+      return;
+    }
+    var buffers = {};
+    var start = 0;
+    var flat = Array.isArray(colors) && colors.length !== 1;
+    var single = Array.isArray(colors) && colors.length === 1 ? colors : null;
+    Object.keys(scene.geometries).forEach(function (id) {
+      var n = scene.geometries[id].vertexCount;
+      var side = single || (flat ? colors.slice(start, start + n) : colors[id]);
+      start += n;
+      if (!side) return;
+      var one = side.length === 1;
+      if (!one && side.length !== n) {
+        throw new Error("hemisphere '" + id + "' has " + n +
+          " vertices but received " + side.length + " colours");
+      }
+      var rgba = new Float32Array(4 * n);
+      for (var i = 0; i < n; i++) parseColor(side[one ? 0 : i], rgba, 4 * i);
+      buffers[id] = rgba;
+    });
+    if (flat && start !== colors.length) {
+      throw new Error("the scene has " + start + " vertices but received " +
+        colors.length + " colours");
+    }
+    clearExplicitColors(el, scene);
+    el.__surfwidgetColors = { layerId: displayedLayerId(el, scene) };
+    eachSurface(handle, function (surface, id) {
+      if (!buffers[id]) return;
+      surface.addLayer(new surfview.RGBALayer(VERTEX_COLOR_LAYER, buffers[id],
+        { order: 1000, visible: true }));
+    });
+    syncExplicitColors(el, scene);
+  }
+
+  // The default colours for a range, by the rule R uses: one-sided ranges get
+  // a one-sided palette, and a range spanning zero keeps the middle of the
+  // two-sided palette at zero, each half spanning its own side.
+  function centredPalette(palettes, lo, hi) {
+    if (hi <= 0) return palettes.negative;
+    if (lo >= 0) return palettes.positive;
+    var colors = palettes.two_sided;
+    var last = colors.length - 1;
+    return colors.map(function (c, i) {
+      var v = lo + (hi - lo) * i / last;
+      var t = v < 0 ? 0.5 * (v - lo) / -lo : 0.5 + 0.5 * v / hi;
+      return colors[Math.round(t * last)];
+    });
+  }
+
+  // Calls act on the displayed map of every hemisphere. `scene` is this
+  // widget's own record of the maps, so the colour key follows each change.
+  // The colour-mapping calls return the map to view: the last of
+  // "colour by data" and "colour explicitly" wins.
+  function applyCall(el, scene, call) {
+    var handle = el.__surfviewHandle;
+    if (!handle || !handle.viewer || !call || !call.method) return;
     var args = call.args || [];
     var viewer = handle.viewer;
+    var id = displayedLayerId(el, scene);
+    var layer = scene.layers[id];
+    var updateMap = function (updates) {
+      clearExplicitColors(el, scene);
+      eachSurface(handle, function (surface) {
+        if (surface.getLayer(id)) surface.updateLayer(id, updates);
+      });
+    };
     switch (call.method) {
       case "setColorMap":
-        viewer.updateConfig({ colorMap: args[0] });
+        if (id === "data") scene.autoPalette = null;
+        updateMap({ colorMap: args[0] });
+        layer.colorMap = args[0];
         break;
       case "setIRange":
-        viewer.updateConfig({ colorRange: [args[0], args[1]] });
+        var updates = { range: [args[0], args[1]] };
+        if (scene.autoPalette && id === "data") {
+          updates.colorMap = centredPalette(scene.autoPalette, args[0], args[1]);
+          layer.colorMap = updates.colorMap;
+        }
+        updateMap(updates);
+        layer.limits = [args[0], args[1]];
+        break;
+      case "setThreshold":
+        updateMap({ threshold: [args[0], args[1]] });
+        layer.threshold = [args[0], args[1]];
+        break;
+      case "setVertexColors":
+        setVertexColors(el, scene, args[0]);
         break;
       case "setAlpha":
-        viewer.updateConfig({ alpha: args[0] });
+        layer.opacity = args[0];
+        if (explicitColorsShown(el, id)) {
+          syncExplicitColors(el, scene);
+        } else {
+          eachSurface(handle, function (surface) {
+            if (surface.getLayer(id)) surface.updateLayer(id, { opacity: args[0] });
+          });
+        }
         break;
       case "setZoom":
         viewer.setZoom(args[0]);
@@ -167,8 +333,31 @@
         viewer.updateConfig({ rotationSpeed: args[0] });
         break;
       default:
-        console.warn("surfwidget compatibility call is unsupported:", call.method);
+        console.warn("surfwidget call is unsupported:", call.method);
+        return;
     }
+    renderColorbar(el, scene);
+  }
+
+  // One failing call must not lose the ones after it.
+  function applyCalls(el, scene, calls) {
+    (calls || []).forEach(function (call) {
+      try {
+        applyCall(el, scene, call);
+      } catch (error) {
+        console.error("surfwidget " + call.method + ": " + error.message);
+      }
+    });
+  }
+
+  // Calls change limits, thresholds and colours, never the value arrays, so
+  // copying the layer records is enough to keep the payload untouched.
+  function ownScene(scene) {
+    var layers = {};
+    Object.keys(scene.layers).forEach(function (id) {
+      layers[id] = Object.assign({ opacity: 1 }, scene.layers[id]);
+    });
+    return Object.assign({}, scene, { layers: layers });
   }
 
   HTMLWidgets.widget({
@@ -179,6 +368,10 @@
       return {
         renderValue: function (x) {
           if (el.__surfviewHandle) el.__surfviewHandle.dispose();
+          el.__surfwidgetColors = null;
+          var scene = ownScene(x.scene);
+          scene.autoPalette = x.autoPalette || null;
+          el.__surfwidgetScene = scene;
           el.replaceChildren();
           el.classList.add("surfwidget-root");
           el.setAttribute("role", "group");
@@ -210,13 +403,13 @@
                 handle.viewer.updateConfig(x.config);
               }
               installFullscreen(el);
-              installColorbar(el, x.scene);
+              installColorbar(el, scene);
               fitViewer(el);
               // Name the opening view so the toolbar shows where the reader is.
               if (x.initialView && typeof handle.setView === "function") {
                 try { handle.setView(x.initialView); } catch (e) { /* keep framing */ }
               }
-              (x.calls || []).forEach(function (call) { applyCall(handle, call); });
+              applyCalls(el, scene, x.calls);
             }).catch(options.onError);
           } catch (error) {
             options.onError(error);
@@ -234,7 +427,14 @@
     Shiny.addCustomMessageHandler("neurosurf-surfwidget-config", function (message) {
       var el = document.getElementById(message.id);
       var handle = el && el.__surfviewHandle;
-      if (handle && handle.viewer) handle.viewer.updateConfig(message.config || {});
+      if (!handle) return;
+      // A message may arrive before a lazily mounted viewer exists.
+      handle.ready.then(function () {
+        if (el.__surfviewHandle !== handle || !handle.viewer) return;
+        var config = message.config;
+        if (config && Object.keys(config).length) handle.viewer.updateConfig(config);
+        applyCalls(el, el.__surfwidgetScene, message.calls);
+      }).catch(function () { /* the mount already reported its failure */ });
     });
   }
 }());

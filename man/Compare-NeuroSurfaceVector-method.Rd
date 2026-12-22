@@ -23,3 +23,7 @@ NeuroSurfaceVector object with comparison results
 \description{
 Comparison Operations for NeuroSurfaceVector Objects
 }
+\details{
+A numeric operand must have length 1, one value per vertex (applied
+to every column), or one value per element of the data matrix.
+}

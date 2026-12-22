@@ -11,6 +11,33 @@ NULL
 
 .ns_geodesic_cache <- fastmap::fastmap()
 
+# Total size of cached matrices; the oldest are dropped beyond this.
+.ns_geodesic_cache_bytes <- 256 * 1024^2
+
+.geodesic_cache_get <- function(key) {
+  entry <- .ns_geodesic_cache$get(key)
+  if (is.null(entry)) NULL else entry$value
+}
+
+.geodesic_cache_set <- function(key, value, limit = .ns_geodesic_cache_bytes) {
+  size <- as.numeric(utils::object.size(value))
+  if (size > limit) {
+    return(invisible(FALSE))
+  }
+  .ns_geodesic_cache$remove(key)
+  entries <- .ns_geodesic_cache$as_list()
+  serial <- vapply(entries, `[[`, numeric(1), "serial")
+  sizes <- vapply(entries, `[[`, numeric(1), "size")
+  for (old in names(entries)[order(serial)]) {
+    if (sum(sizes) + size <= limit) break
+    .ns_geodesic_cache$remove(old)
+    sizes <- sizes[names(sizes) != old]
+  }
+  .ns_geodesic_cache$set(key, list(value = value, size = size,
+                                   serial = max(0, serial) + 1))
+  invisible(TRUE)
+}
+
 `%||%` <- function(a, b) if (!is.null(a)) a else b
 
 # internal: normalize any supported surface object to an igraph
@@ -35,16 +62,6 @@ NULL
   as.numeric(weights)
 }
 
-# internal: build a lightweight hash for caching
-.weight_hash <- function(weights) {
-  digest::digest(c(
-    length(weights),
-    round(range(weights), 6),
-    round(mean(weights), 6),
-    round(stats::sd(weights), 6)
-  ))
-}
-
 #' Clear geodesic cache
 #'
 #' @return TRUE (invisibly)
@@ -67,15 +84,25 @@ clear_geodesic_cache <- function() {
 #' @param targets Optional integer vector of target vertices. Defaults to
 #'   \code{vertices} (square matrix).
 #' @param weights Optional numeric edge weights (defaults to \code{E(g)$dist}).
-#' @param mode Output mode: \code{"sparse"} (default, \code{dgCMatrix}) or
-#'   \code{"dense"}.
+#' @param mode Output mode: \code{"dense"} (default, a base matrix) or
+#'   \code{"sparse"} (\code{dgCMatrix}).
 #' @param chunk_size Number of source vertices per Dijkstra batch.
 #' @param cache Logical; cache symmetric results when \code{targets} is NULL
-#'   or identical to \code{vertices}.
-#' @param cache_key Optional manual cache key.
+#'   or identical to \code{vertices}. Cached results are looked up by the mesh
+#'   edges, their weights, \code{vertices} and \code{mode}. At most 256 MB is
+#'   kept, dropping the oldest results first; see
+#'   \code{\link{clear_geodesic_cache}}.
+#' @param cache_key Optional label added to the cache lookup, to keep otherwise
+#'   identical queries apart.
 #' @param algorithm Only "dijkstra" is currently implemented.
 #'
-#' @return A distance matrix (sparse or dense) of size
+#' @details Pairs with no connecting path have distance \code{Inf}. A sparse
+#'   matrix would read as 0 there, so \code{mode = "sparse"} is an error if any
+#'   requested pair is unreachable. Every pair is stored in either mode: sparse
+#'   output is a class for downstream code that needs it, and takes more memory
+#'   than dense output, not less.
+#'
+#' @return A distance matrix (dense or sparse) of size
 #'   \code{length(vertices) x length(targets)}.
 #'
 #' @examples
@@ -87,7 +114,7 @@ geodesic_distance_matrix <- function(geometry,
                                      vertices = NULL,
                                      targets = NULL,
                                      weights = NULL,
-                                     mode = c("sparse", "dense"),
+                                     mode = c("dense", "sparse"),
                                      chunk_size = 2000,
                                      cache = TRUE,
                                      cache_key = NULL,
@@ -127,18 +154,12 @@ geodesic_distance_matrix <- function(geometry,
   symmetric_query <- length(vertices) == length(targets) &&
     identical(vertices, targets)
 
-  use_cache <- cache && symmetric_query && mode == "sparse"
+  use_cache <- cache && symmetric_query
 
-  key <- NULL
   if (use_cache) {
-    key <- cache_key %||% digest::digest(list(
-      v = vertices,
-      h = .weight_hash(weights),
-      c = chunk_size,
-      a = algorithm,
-      n = vcount
-    ))
-    cached <- .ns_geodesic_cache$get(key)
+    key <- digest::digest(list(cache_key, mode, algorithm, vcount,
+                               as.integer(vertices), .edge_matrix(g), weights))
+    cached <- .geodesic_cache_get(key)
     if (!is.null(cached)) {
       return(cached)
     }
@@ -146,54 +167,42 @@ geodesic_distance_matrix <- function(geometry,
 
   n_src <- length(vertices)
   n_tgt <- length(targets)
-
-  if (mode == "dense") {
-    out <- matrix(Inf, n_src, n_tgt)
-  } else {
-    i_idx <- integer(0)
-    j_idx <- integer(0)
-    x_val <- numeric(0)
+  if (mode == "sparse" && as.numeric(n_src) * n_tgt > .Machine$integer.max) {
+    stop("too many pairs for a sparse matrix; use mode = \"dense\" or fewer vertices.")
   }
 
-  src_seq <- seq(1, n_src, by = chunk_size)
-  for (start in src_seq) {
-    end <- min(n_src, start + chunk_size - 1)
-    src_idx <- start:end
-    src <- vertices[src_idx]
-
-    d_chunk <- igraph::distances(
+  res <- matrix(Inf, n_src, n_tgt)
+  # igraph rejects repeated targets, so look each one up once.
+  unique_targets <- unique(targets)
+  column <- match(targets, unique_targets)
+  for (start in seq(1, n_src, by = chunk_size)) {
+    src_idx <- start:min(n_src, start + chunk_size - 1)
+    chunk <- igraph::distances(
       g,
-      v = src,
-      to = targets,
+      v = vertices[src_idx],
+      to = unique_targets,
       weights = weights,
       algorithm = algorithm
     )
-
-    if (mode == "dense") {
-      out[src_idx, ] <- d_chunk
-    } else {
-      nz <- which(is.finite(d_chunk), arr.ind = TRUE)
-      if (nrow(nz) > 0) {
-        i_idx <- c(i_idx, src_idx[nz[, 1]])
-        j_idx <- c(j_idx, nz[, 2])
-        x_val <- c(x_val, d_chunk[nz])
-      }
+    if (mode == "sparse" && any(is.infinite(chunk))) {
+      stop("some vertices are not connected, and a sparse matrix would show ",
+           "their distance as 0; use mode = \"dense\".")
     }
+    res[src_idx, ] <- chunk[, column, drop = FALSE]
   }
 
-  if (mode == "dense") {
-    res <- out
-  } else {
-    res <- Matrix::sparseMatrix(
-      i = i_idx,
-      j = j_idx,
-      x = x_val,
-      dims = c(n_src, n_tgt)
+  if (mode == "sparse") {
+    res <- methods::new(
+      "dgCMatrix",
+      i = rep.int(seq_len(n_src) - 1L, n_tgt),
+      p = as.integer(seq.int(0, by = n_src, length.out = n_tgt + 1)),
+      x = as.vector(res),
+      Dim = c(n_src, n_tgt)
     )
   }
 
   if (use_cache) {
-    .ns_geodesic_cache$set(key, res)
+    .geodesic_cache_set(key, res)
   }
   res
 }
@@ -366,7 +375,7 @@ parcel_geodesic_centroid <- function(labeled_surface,
       cv <- verts
     } else if (method == "euclidean") {
       center <- colMeans(coords_mat[verts, , drop = FALSE])
-      d <- sqrt(rowSums((coords_mat[verts, , drop = FALSE] - center) ^ 2))
+      d <- rowSums(sweep(coords_mat[verts, , drop = FALSE], 2, center) ^ 2)
       cv <- verts[which.min(d)]
     } else {
       dm <- geodesic_distance_matrix(

@@ -139,7 +139,9 @@ short segments along the boundary polyline.}
 
 \item{hemi}{One of \code{"both"}, \code{"left"}, or \code{"right"},
 indicating which hemispheres the supplied \code{data} apply to when a
-single numeric vector is given.}
+single numeric vector is given. For one hemisphere, \code{data} holds that
+hemisphere's values, the values at \code{vertices}, or a vector covering
+both hemispheres from which its part is taken.}
 }
 \value{
 A modified \code{"neurosurf_plot"} object.
@@ -148,10 +150,12 @@ A modified \code{"neurosurf_plot"} object.
 Add a data layer to a surface plot
 }
 \examples{
-\donttest{
-# Requires FreeSurfer-like surface files
-# sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-# sp <- add_surface_layer(sp, data = rnorm(163842))
-}
+geom <- example_surface_geometry()
+p <- surface_plot(geom)
+p <- add_surface_layer(p, data = c(-2, -1, 1, 2), thresh = 1.5,
+                       color_range = c(-2, 2))
+# Values at some vertices only; the rest are filled in
+p <- add_surface_layer(p, data = c(1, 3), vertices = c(2, 4), hemi = "left")
+p$layers[[2]]$data$left
 
 }

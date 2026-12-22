@@ -28,7 +28,9 @@ vol_to_surf(
 \arguments{
 \item{surf_wm}{The white matter (inner) surface, typically of class \code{SurfaceGeometry}.}
 
-\item{surf_pial}{The pial (outer) surface, typically of class \code{SurfaceGeometry}.}
+\item{surf_pial}{The pial (outer) surface, typically of class \code{SurfaceGeometry}.
+It must have the same vertices as \code{surf_wm}. Each surface is moved to
+world coordinates by its own \code{\link{surf_to_world}} transform.}
 
 \item{vol}{An image volume of type \code{NeuroVol} that is to be mapped to the surface.}
 
@@ -59,20 +61,21 @@ interpolation this includes an out-of-volume, NA, or masked corner; with
 Options are:
 \itemize{
 \item "midpoint" (default): original behaviour, samples at the midpoint between white and pial.
-\item "thickness": samples along the white→pial line at fractions given by \code{depth} or evenly spaced.
+\item "thickness": samples along the white-to-pial line at fractions given by \code{depth} or evenly spaced.
 \item "normal_line": samples along the vertex normal centred on the midpoint, spanning \code{radius} in both directions (or using \code{depth} offsets).
 }}
 
-\item{n_samples}{Number of samples per vertex for \code{sampling != "midpoint"} when \code{depth} is not supplied.}
+\item{n_samples}{Number of samples per vertex for \code{sampling != "midpoint"} when \code{depth} is not supplied. A single sample is placed at the midpoint.}
 
 \item{depth}{Optional numeric vector controlling sampling positions; interpreted as fractions of thickness (for "thickness") or multiples of \code{radius} (for "normal_line").}
 
-\item{radius}{Radius (in voxel units) for normal-line sampling when
+\item{radius}{Radius (in world units, normally mm) for normal-line sampling when
 \code{sampling = "normal_line"}; also used as the distance scale when
 interpreting \code{depth} offsets for that mode.}
 
 \item{sampler}{Optional surface sampler object created by \code{surface_sampler()}.
-When provided, the sampler is reused and other sampling-related arguments are ignored.}
+When provided, the sampler is reused and other sampling-related arguments are ignored;
+\code{fun}, \code{sigma}, \code{fill} and \code{surface_smooth_fwhm} still apply.}
 
 \item{interpolation}{Voxel interpolation contract. \code{"legacy"}
 (default) preserves the historical midpoint Gaussian-KNN path and the
@@ -90,11 +93,9 @@ interpolation weights after NA, masked, or out-of-volume corners are
 removed. The default FALSE returns \code{fill} for that sample, preventing
 interpolation across a missing-data or mask boundary.}
 
-\item{surface_smooth_fwhm}{Tangential surface smoothing in mm. Zero
-(default) disables smoothing. Positive values apply a topology-local
-Gaussian edge-weighted pass whose spatial weights use surface-coordinate
-millimetres; this is deliberately separate from voxel interpolation and
-cortical-depth aggregation.}
+\item{surface_smooth_fwhm}{Full width at half maximum, in mm, of Gaussian
+smoothing along the surface, applied after mapping. Zero (default) disables
+it. See the section on surface smoothing.}
 }
 \value{
 A \code{NeuroSurface} object containing the mapped values.
@@ -103,6 +104,20 @@ A \code{NeuroSurface} object containing the mapped values.
 This function maps values from a 3D volume to a surface representation,
 allowing for different mapping strategies.
 }
+\section{Surface smoothing}{
+
+Values are smoothed by heat flow on the \code{surf_wm} mesh, in world
+coordinates, for the time that corresponds to a Gaussian of the requested
+FWHM. Distances therefore follow the folded surface rather than cutting
+across sulci. A constant map is unchanged. Vertices that received no value
+are left out of the smoothing, neither contributing to their neighbours nor
+receiving values from them, and are set to \code{fill} afterwards.
+
+The mesh limits how little smoothing can be delivered: use an FWHM of at
+least two mean edge lengths. Below that, the result depends on the local
+triangulation.
+}
+
 \examples{
 \donttest{
 # Load standard white and pial surfaces from the package

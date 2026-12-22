@@ -15,3 +15,7 @@ Hexadecimal color anchors, ordered from low to high values.
 \description{
 Saturated signed surface overlay colors
 }
+\examples{
+range(match(c("#00FFFF", "#FFFF00"), surface_heat_colors()))
+length(surface_heat_colors(signed = FALSE))
+}

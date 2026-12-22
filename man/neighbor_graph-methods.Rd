@@ -73,6 +73,10 @@ It allows for flexible definition of neighborhoods based on edge radius and cust
 The neighborhood graph is constructed by considering edges within the specified radius
 and applying the provided edge weights. This function is particularly useful in
 neuroimaging analyses for defining local connectivity on brain surfaces.
+
+The result has the same vertices as the surface mesh. Each requested node has
+a directed edge to every node within \code{radius}, itself included, with the
+distance stored in the \code{dist} edge attribute.
 }
 \examples{
 \donttest{

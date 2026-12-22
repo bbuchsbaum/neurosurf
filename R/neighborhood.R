@@ -2,6 +2,83 @@
 #' @include all_generic.R
 NULL
 
+# Shared validation for radius searches; returns the weights as doubles.
+.check_radius_search <- function(radius, edgeWeights) {
+  assertthat::assert_that(is.numeric(edgeWeights),
+                          msg="edgeWeights must be numeric")
+  assertthat::assert_that(!any(is.na(edgeWeights)),
+                          msg="edgeWeights cannot contain NA values")
+  assertthat::assert_that(is.numeric(radius), length(radius) == 1,
+                          !is.na(radius), radius > 0,
+                          msg="radius must be a single positive number")
+  as.numeric(edgeWeights)
+}
+
+# Centre and radius of the sphere through `cds`. Coordinates already centred on
+# the origin (the FreeSurfer convention) are used as they are; otherwise the
+# sphere is fitted by least squares.
+.sphere_params <- function(cds) {
+  r <- sqrt(rowSums(cds^2))
+  origin <- list(center = c(0, 0, 0), radius = mean(r))
+  if (diff(range(r)) > 0.01 * mean(r)) {
+    # |v|^2 = 2 c.v + (R^2 - |c|^2) is linear in the centre c.
+    fit <- stats::lm.fit(cbind(2 * cds, 1), rowSums(cds^2))
+    if (fit$rank == 4L) {
+      center <- unname(fit$coefficients[1:3])
+      residual <- sqrt(rowSums(sweep(cds, 2, center)^2))
+      if (diff(range(residual)) <= 0.01 * mean(residual)) {
+        return(list(center = center, radius = mean(residual)))
+      }
+    }
+  }
+  if (origin$radius <= 0) {
+    stop("spherical distance requested but radius cannot be computed (degenerate coords)")
+  }
+  origin
+}
+
+# Neighbours of `sources` within `radius`, as compressed lists: the neighbours
+# of source s are j[(offset[s] + 1):offset[s + 1]], the source itself first and
+# then in order of increasing distance `d`.
+#
+# `edges` is a two-column matrix of 1-based endpoints, used with `weights` for
+# geodesic distance only; `cds` is used for the other metrics.
+.radius_neighbors <- function(cds, edges, weights, radius, sources,
+                              distance_type, sphere = NULL,
+                              keep_distance = TRUE) {
+  sources <- as.integer(sources)
+  if (distance_type == "geodesic") {
+    if (any(weights < 0)) {
+      stop("edgeWeights must be non-negative")
+    }
+    return(geodesic_radius_cpp(nrow(cds), edges[, 1], edges[, 2],
+                               weights, sources, radius, keep_distance))
+  }
+  if (distance_type == "euclidean") {
+    return(euclidean_radius_cpp(cds, sources, radius, keep_distance))
+  }
+
+  # Great-circle distance is monotone in the chord between unit vectors.
+  if (is.null(sphere)) sphere <- .sphere_params(cds)
+  unit <- sweep(cds, 2, sphere$center)
+  len <- sqrt(rowSums(unit^2))
+  unit <- unit / ifelse(len > 0, len, 1)
+  angle <- radius / sphere$radius
+  chord <- if (angle > pi) 3 else 2 * sin(angle / 2)
+  res <- euclidean_radius_cpp(unit, sources, chord, keep_distance)
+  if (keep_distance) {
+    res$d <- 2 * sphere$radius * asin(pmin(res$d / 2, 1))
+  }
+  res
+}
+
+# Two-column matrix of 1-based edge endpoints, in edge-id order.
+.edge_matrix <- function(g) {
+  e <- igraph::as_edgelist(g, names = FALSE)
+  storage.mode(e) <- "integer"
+  e
+}
+
 #' Find Neighboring Nodes Within a Specified Radius
 #'
 #' @description
@@ -11,42 +88,31 @@ NULL
 #' @param node Integer; the index of the node for which to find neighbors
 #' @param radius Numeric; the maximum distance within which to consider nodes as neighbors
 #' @param edgeWeights Numeric vector; weights for edges used in distance computation
-#' @param max_order Integer; maximum order of neighborhood to consider. If NULL, it's calculated
-#'                 based on radius and average edge weight
+#' @param max_order Integer; optional limit on the number of edges between
+#'   \code{node} and a neighbor. If NULL, only \code{radius} limits the search.
 #' @importFrom assertthat assert_that
 #'
-#' @details
-#' The function first identifies candidate neighbors using igraph's ego function up to max_order,
-#' then filters these candidates based on the actual distance computed using Dijkstra's algorithm.
-#' The max_order parameter is automatically calculated if not provided, using the formula:
-#' radius/avg_weight + (2*avg_weight), which provides a reasonable upper bound.
-#'
-#' @return Integer vector of node indices that are within the specified radius of the input node
+#' @return Integer vector of node indices that are within the specified radius
+#'   of the input node, nearest first, excluding the node itself
 #'
 #' @noRd
 findNeighbors <- function(graph, node, radius, edgeWeights, max_order=NULL) {
-  assertthat::assert_that(is.numeric(edgeWeights),
-                          msg="edgeWeights must be numeric")
-  assertthat::assert_that(!any(is.na(edgeWeights)),
-                          msg="edgeWeights cannot contain NA values")
-  assertthat::assert_that(is.numeric(radius), length(radius) == 1, radius > 0,
-                          msg="radius must be a single positive number")
+  edgeWeights <- .check_radius_search(radius, edgeWeights)
   assertthat::assert_that(is.numeric(node), length(node) == 1,
                           node %% 1 == 0,
                           msg="node must be a single integer index")
   assertthat::assert_that(node >= 1, node <= igraph::vcount(graph),
                           msg="node index out of range")
 
-  if (is.null(max_order)) {
-    avg_weight <- mean(edgeWeights)
-    max_order <- ceiling(radius/avg_weight + (2*avg_weight))
-    max_order <- max(1L, max_order)
+  edges <- .edge_matrix(graph)
+  found <- geodesic_radius_cpp(igraph::vcount(graph), edges[, 1], edges[, 2],
+                               edgeWeights, as.integer(node), radius,
+                               FALSE)$j[-1]
+  if (!is.null(max_order)) {
+    reach <- igraph::ego(graph, order = max_order, nodes = node)[[1]]
+    found <- found[found %in% as.integer(reach)]
   }
-
-  cand <- igraph::ego(graph, order= max_order, nodes=node)[[1]]
-  D <- igraph::distances(graph, node, cand, weights=edgeWeights, algorithm="dijkstra")
-  keep <- which(D < radius)[-1]
-  cand[keep]
+  found
 }
 
 #' Find Node Neighbors in a Surface Mesh
@@ -67,12 +133,16 @@ findNeighbors <- function(graph, node, radius, edgeWeights, max_order=NULL) {
 #'
 #' @details
 #' The function supports three distance metrics: Euclidean, geodesic, and spherical.
-#' For spherical distances, the surface is assumed to be a sphere.
-#' The internal k-nearest-neighbor search is capped at \code{vcount(g) - 1} to avoid
-#' requesting more neighbors than exist in the graph.
+#' Every node closer than \code{radius} is returned: the node itself first, then
+#' its neighbors in order of increasing distance. The cost depends on the number
+#' of \code{nodes} requested and the size of their neighborhoods, not on the size
+#' of the mesh. \code{edgeWeights} are used by the geodesic metric only and must
+#' be non-negative.
 #'
-#' @importFrom FNN get.knn
-#' @importFrom stats quantile
+#' For spherical distances, the surface is assumed to be a sphere. Its center is
+#' taken to be the origin, or is estimated from the vertices if they are not
+#' centered there.
+#'
 #' @importFrom igraph V distances
 #' @importFrom assertthat assert_that
 #'
@@ -100,7 +170,6 @@ findNeighbors <- function(graph, node, radius, edgeWeights, max_order=NULL) {
 #' @export
 find_all_neighbors <- function(surf, radius, edgeWeights, nodes=NULL,
                                distance_type=c("euclidean", "geodesic", "spherical")) {
-  ## check out geosphere package
   if (inherits(surf, "igraph")) {
     g <- surf
   } else {
@@ -111,13 +180,14 @@ find_all_neighbors <- function(surf, radius, edgeWeights, nodes=NULL,
     return(lapply(nodes %||% igraph::V(g), function(v) matrix(0, 0, 0)))
   }
 
-  assertthat::assert_that(is.numeric(edgeWeights),
-                          msg="edgeWeights must be numeric")
-  assertthat::assert_that(!any(is.na(edgeWeights)),
-                          msg="edgeWeights cannot contain NA values")
-  assertthat::assert_that(is.numeric(radius), length(radius) == 1, radius > 0,
-                          msg="radius must be a single positive number")
+  res <- .graph_neighbors(g, radius, edgeWeights, nodes, match.arg(distance_type))
+  neighbor_matrices_cpp(res$sources, res$offset, res$j, res$d)
+}
 
+# Validated neighbour search on a mesh graph, as compressed lists plus the
+# `sources` they belong to.
+.graph_neighbors <- function(g, radius, edgeWeights, nodes, distance_type) {
+  edgeWeights <- .check_radius_search(radius, edgeWeights)
   if (!is.null(nodes)) {
     assertthat::assert_that(is.numeric(nodes),
                             msg="nodes must be numeric indices")
@@ -128,89 +198,42 @@ find_all_neighbors <- function(surf, radius, edgeWeights, nodes=NULL,
     assertthat::assert_that(all(nodes >= 1), all(nodes <= igraph::vcount(g)),
                             msg="nodes indices out of range")
   }
-
-  distance_type <- match.arg(distance_type)
-
-  if (!is.numeric(radius) || length(radius) != 1 || radius <= 0) {
-    stop("radius must be a positive numeric value")
-  }
-
-  if (!is.numeric(edgeWeights) || length(edgeWeights) != igraph::ecount(g)) {
+  if (length(edgeWeights) != igraph::ecount(g)) {
     stop("edgeWeights must be a numeric vector with one value per edge")
   }
-
-  avg_weight <- stats::quantile(edgeWeights, .25)
-  if (avg_weight <= 0) {
-    avg_weight <- stats::quantile(edgeWeights[edgeWeights > 0], .25, na.rm = TRUE)
-  }
-  if (is.na(avg_weight) || avg_weight <= 0) {
+  if (length(edgeWeights) > 0 && all(edgeWeights <= 0)) {
     stop("edgeWeights must contain positive values")
   }
 
-  if (is.null(nodes)) {
-    nodes <- igraph::V(g)
+  sources <- as.integer(nodes %||% seq_len(igraph::vcount(g)))
+  # Geodesic distance needs only the edges, not the coordinates.
+  cds <- if (distance_type == "geodesic") {
+    matrix(0, igraph::vcount(g), 0L)
+  } else {
+    coords(g)
   }
-
-  k_est <- ceiling((radius + 2) / avg_weight)^3
-  k <- min(k_est, igraph::vcount(g) - 1)
-  if (k < 1) {
-    return(lapply(nodes, function(v) matrix(0, 0, 0)))
-  }
-  all_can <- FNN::get.knn(coords(surf), k = k)
-
-  cds <- coords(g)
-
-  if (distance_type == "spherical") {
-    R <- diff(range(cds[,1]))/2
-    if (R <= 0) stop("spherical distance requested but radius cannot be computed (degenerate coords)")
-    # Clamp to [-1, 1] to avoid NaN from asin
-    z_normalized <- pmin(pmax(cds[,3]/R, -1), 1)
-    lat <- asin(z_normalized)
-    lon <- atan2(cds[,2], cds[,1])
-  }
-
-  nabeinfo <- lapply(nodes, function(v) {
-    cand <- c(v, all_can$nn.index[v,])
-    if (distance_type == "geodesic") {
-      D <- igraph::distances(g, v, cand, weights=edgeWeights, algorithm="dijkstra")
-    } else if (distance_type == "euclidean") {
-      D <- c(0, all_can$nn.dist[v,])
-    } else if (distance_type == "spherical") {
-      ind <- all_can$nn.index[v,]
-      cos_val <- sin(lat[v]) * sin(lat[ind]) + cos(lat[v]) * cos(lat[ind]) * cos(abs(lon[v] - lon[ind]))
-      cos_val <- pmin(pmax(cos_val, -1), 1)
-      ang <- acos(cos_val)
-      D <- c(0, R * ang)
-    }
-
-    keep <- which(D < radius)
-    if (length(keep) > 0) {
-      knabes <- cand[keep]
-      cbind(i=rep(v, length(knabes)), j=knabes, d=D[keep])
-    } else {
-      matrix(0,0,0)
-    }
-  })
-
-  nabeinfo
+  res <- .radius_neighbors(cds, .edge_matrix(g), edgeWeights, radius,
+                           sources, distance_type)
+  res$sources <- sources
+  res
 }
 
-# convert an edge list to an 'igraph' instance
-#' @importFrom plyr rbind.fill.matrix
-#' @noRd
-.neighbors_to_graph <- function(nabelist) {
-  nabelist <- Filter(function(m) nrow(m) > 0, nabelist)
-  if (length(nabelist) == 0) {
-    return(igraph::make_empty_graph())
-  }
-  mat <- plyr::rbind.fill.matrix(nabelist)
-  g <- igraph::graph_from_edgelist(as.matrix(mat[,1:2]))
-  igraph::E(g)$dist <- as.numeric(mat[,3])
-  g
+# Directed 'igraph' with an edge from every source to each of its neighbours
+# (itself included). It has the same vertices as the mesh graph `g`.
+.neighbor_igraph <- function(g, radius, edgeWeights, nodes, distance_type) {
+  res <- .graph_neighbors(g, radius, edgeWeights, nodes, distance_type)
+  from <- rep(res$sources, diff(res$offset))
+  ng <- igraph::make_graph(rbind(from, res$j), n = igraph::vcount(g),
+                           directed = TRUE)
+  igraph::set_edge_attr(ng, "dist", value = res$d)
 }
 
 
 #' @param distance_type the type of distance metric to use
+#' @details
+#' The result has the same vertices as the surface mesh. Each requested node has
+#' a directed edge to every node within \code{radius}, itself included, with the
+#' distance stored in the \code{dist} edge attribute.
 #' @examples
 #' \donttest{
 #' # Build a neighbor graph from a simple SurfaceGeometry
@@ -229,9 +252,7 @@ setMethod(f="neighbor_graph", signature=c(x="igraph", radius="numeric", edgeWeig
             if (is.null(edgeWeights)) {
               edgeWeights=igraph::E(x)$dist
             }
-            nabeinfo <- find_all_neighbors(x, radius, as.vector(edgeWeights),
-                                           distance_type=distance_type)
-            .neighbors_to_graph(nabeinfo)
+            .neighbor_igraph(x, radius, as.vector(edgeWeights), NULL, distance_type)
           })
 
 
@@ -246,9 +267,7 @@ setMethod(f="neighbor_graph", signature=c(x="SurfaceGeometry", radius="numeric",
             if (is.null(edgeWeights)) {
               edgeWeights=igraph::E(graph(x))$dist
             }
-            nabeinfo <- find_all_neighbors(x, radius, as.vector(edgeWeights),
-                                           distance_type=distance_type)
-            .neighbors_to_graph(nabeinfo)
+            .neighbor_igraph(graph(x), radius, as.vector(edgeWeights), NULL, distance_type)
           })
 
 
@@ -259,8 +278,7 @@ setMethod(f="neighbor_graph", signature=c(x="SurfaceGeometry", radius="numeric",
           def=function(x, radius, edgeWeights, distance_type=c("geodesic", "euclidean", "spherical")) {
             distance_type <- match.arg(distance_type)
             stopifnot(length(edgeWeights) == length(igraph::E(graph(x))))
-            nabeinfo <- find_all_neighbors(x, radius, edgeWeights, distance_type=distance_type)
-            .neighbors_to_graph(nabeinfo)
+            .neighbor_igraph(graph(x), radius, edgeWeights, NULL, distance_type)
           })
 
 
@@ -272,8 +290,7 @@ setMethod(f="neighbor_graph", signature=c(x="SurfaceGeometry", radius="numeric",
           def=function(x,radius, edgeWeights, nodes, distance_type=c("geodesic", "euclidean", "spherical")) {
             distance_type <- match.arg(distance_type)
             assert_that(length(edgeWeights) == length(igraph::E(graph(x))))
-            nabeinfo <- find_all_neighbors(x,radius, edgeWeights, nodes, distance_type=distance_type)
-            .neighbors_to_graph(nabeinfo)
+            .neighbor_igraph(graph(x), radius, edgeWeights, nodes, distance_type)
           })
 
 #' @rdname neighbor_graph-methods
@@ -281,27 +298,81 @@ setMethod(f="neighbor_graph", signature=c(x="SurfaceGeometry", radius="numeric",
 setMethod(f="neighbor_graph", signature=c(x="SurfaceGeometry", radius="numeric", edgeWeights="missing", nodes="numeric"),
           def=function(x,radius, nodes, distance_type=c("geodesic", "euclidean", "spherical")) {
             distance_type <- match.arg(distance_type)
-            nabeinfo <- find_all_neighbors(x, radius, igraph::E(graph(x))$dist, nodes,distance_type=distance_type)
-            .neighbors_to_graph(nabeinfo)
+            .neighbor_igraph(graph(x), radius, igraph::E(graph(x))$dist, nodes, distance_type)
           })
 
 
 
+# L = D - A, or I - D^-1/2 A D^-1/2 when normalized. Isolated vertices have
+# zero rows in both.
+.surface_laplacian <- function(x, normalized = FALSE, weights = NULL) {
+  if (!is.logical(normalized) || length(normalized) != 1L || is.na(normalized)) {
+    stop("'normalized' must be TRUE or FALSE")
+  }
+  g <- graph(x)
+  edges <- .edge_matrix(g)
+  if (is.null(weights)) {
+    weights <- rep(1, nrow(edges))
+  } else if (length(weights) != nrow(edges) || anyNA(weights)) {
+    stop("'weights' must have one non-missing value per edge")
+  }
+  n <- igraph::vcount(g)
+  adj <- Matrix::sparseMatrix(i = c(edges[, 1], edges[, 2]),
+                              j = c(edges[, 2], edges[, 1]),
+                              x = c(weights, weights), dims = c(n, n))
+  degree <- Matrix::rowSums(adj)
+  if (!normalized) {
+    lap <- Matrix::Diagonal(x = degree) - adj
+  } else {
+    if (any(degree < 0)) {
+      stop("the normalized Laplacian needs non-negative weighted degrees")
+    }
+    connected <- degree > 0
+    scale <- Matrix::Diagonal(x = ifelse(connected, 1 / sqrt(degree), 0))
+    lap <- Matrix::Diagonal(x = as.numeric(connected)) -
+      scale %*% adj %*% scale
+  }
+  methods::as(methods::as(lap, "generalMatrix"), "CsparseMatrix")
+}
+
+#' @details
+#' For a \code{SurfaceGeometry}, the Laplacian is \eqn{L = D - A}, where \eqn{A}
+#' is the (weighted) adjacency matrix of the mesh and \eqn{D} its diagonal matrix
+#' of row sums. Edges have weight 1 unless \code{weights} supplies one value per
+#' edge, in the order of \code{igraph::E(graph(x))}. With
+#' \code{normalized = TRUE} the result is the symmetric normalized Laplacian
+#' \eqn{I - D^{-1/2} A D^{-1/2}}. \code{normalized} defaults to \code{FALSE}.
+#' @examples
+#' geom <- example_surface_geometry()
+#' laplacian(geom)
+#' laplacian(geom, normalized = TRUE)
 #' @export
 #' @rdname laplacian-methods
 setMethod(f="laplacian", signature=c(x="SurfaceGeometry", normalized="missing", weights="missing"),
           def=function(x) {
-            igraph::laplacian_matrix(graph(x))
+            .surface_laplacian(x)
           })
-
 
 #' @export
 #' @rdname laplacian-methods
 setMethod(f="laplacian", signature=c(x="SurfaceGeometry", normalized="missing", weights="numeric"),
           def=function(x, weights) {
-            igraph::laplacian_matrix(neurosurf::graph(x), weights=weights)
+            .surface_laplacian(x, weights = weights)
           })
 
+#' @export
+#' @rdname laplacian-methods
+setMethod(f="laplacian", signature=c(x="SurfaceGeometry", normalized="logical", weights="missing"),
+          def=function(x, normalized) {
+            .surface_laplacian(x, normalized)
+          })
+
+#' @export
+#' @rdname laplacian-methods
+setMethod(f="laplacian", signature=c(x="SurfaceGeometry", normalized="logical", weights="numeric"),
+          def=function(x, normalized, weights) {
+            .surface_laplacian(x, normalized, weights)
+          })
 
 #' @export
 #' @rdname adjacency-methods
@@ -348,7 +419,7 @@ setMethod(f="adjacency", signature=c(x="SurfaceGeometry", attr="missing"),
 #' @param delta A numeric value used in certain smoothing algorithms to adjust the influence of smoothing (e.g., in surface-preserving methods).
 #' @param iteration An integer specifying the number of smoothing iterations to apply. More iterations result in a smoother surface but can also lead to excessive flattening.
 #'
-#' @return The function returns the smoothed \code{SurfaceGeometry} object with the updated mesh.
+#' @return The function returns the smoothed \code{SurfaceGeometry} object with the updated mesh and matching edge lengths.
 #'
 #' @examples
 #' # Load a surface file from the extdata directory
@@ -370,6 +441,10 @@ setMethod(f="smooth", signature=c(x="SurfaceGeometry"),
                        lambda=.7, mu=-.53, delta=.1, iteration=5) {
             smesh <- Rvcg::vcgSmooth(x@mesh, type=type, lambda=lambda, mu=mu, delta=delta, iteration=iteration)
             x@mesh <- smesh
+            # Geodesic distances and data smoothing read the graph, so its
+            # coordinates and edge lengths have to follow the mesh.
+            x@graph <- meshToGraph(t(smesh$vb[1:3, , drop = FALSE]),
+                                   t(smesh$it) - 1)
             x
           })
 
@@ -386,9 +461,11 @@ setMethod(f="smooth", signature=c(x="SurfaceGeometry"),
 #' @details
 #' The smoothing process involves averaging the data values within a geodesic
 #' neighbourhood of each vertex.  For every vertex the function uses
-#' \code{\link{find_all_neighbors}} to locate all vertices within the radius
+#' the same search as \code{\link{find_all_neighbors}} to locate all vertices within the radius
 #' specified by \code{sigma}.  The smoothed value is the mean of the vertex's own
-#' value and those of its neighbours.  Increasing \code{sigma} results in
+#' value and those of its neighbours.  If \code{x} has data for only some of the
+#' surface vertices, the average is over the neighbours that have data.  A
+#' missing value at any of them gives a missing result.  Increasing \code{sigma} results in
 #' broader smoothing because more neighbours are included in the average.
 #'
 #' The smoothing is particularly useful when working with noisy data or when a smoother representation of the underlying signal is desired. It is commonly applied in neuroimaging to enhance visualization or prepare data for further analysis.
@@ -416,18 +493,21 @@ setMethod(f="smooth", signature = c(x = "NeuroSurface"),
           def = function(x, sigma = 5, ...) {
 
             ind <- x@indices
-            edgeWeights <- igraph::E(graph(x))$dist
+            g <- graph(x)
+            weights <- .check_radius_search(sigma, igraph::E(g)$dist)
+            edges <- .edge_matrix(g)
 
-            nlist <- find_all_neighbors(geometry(x), radius = sigma,
-                                         edgeWeights = edgeWeights,
-                                         nodes = ind, distance_type = "geodesic")
+            # Data are stored in the order of `indices`, which may be a subset
+            # or a permutation of the vertices.
+            n <- igraph::vcount(g)
+            values <- numeric(n)
+            values[ind] <- as.numeric(x@data)
+            present <- logical(n)
+            present[ind] <- TRUE
 
-            svals <- vapply(seq_along(nlist), function(i) {
-              nbs <- nlist[[i]][, "j"]
-              mean(series(x, nbs))
-            }, numeric(1))
-
-            NeuroSurface(x@geometry, indices = ind, data = unlist(svals))
+            svals <- geodesic_mean_cpp(n, edges[, 1], edges[, 2], weights,
+                                       ind, sigma, values, present)
+            NeuroSurface(x@geometry, indices = ind, data = svals)
           })
 
 

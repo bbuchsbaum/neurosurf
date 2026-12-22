@@ -42,8 +42,12 @@ To install it, run
 \code{install.packages("neuroim2", repos = c("https://bbuchsbaum.r-universe.dev", "https://cloud.r-project.org"))}.
 }
 \examples{
-\dontrun{
-x <- neuroim2::read_cifti("contrast.dscalar.nii")
-left_values <- as_surface_vector(x, "left", left_mesh)
+# Replace these with your own CIFTI file and the matching left-cortex mesh.
+cifti_file <- "contrast.dscalar.nii"
+mesh_file <- "sub-01_hemi-L_midthickness.surf.gii"
+has_reader <- "surface_values" \%in\% getNamespaceExports("neuroim2")
+if (has_reader && file.exists(cifti_file) && file.exists(mesh_file)) {
+  x <- getExportedValue("neuroim2", "read_cifti")(cifti_file)
+  left_values <- as_surface_vector(x, "left", read_surf_geometry(mesh_file))
 }
 }

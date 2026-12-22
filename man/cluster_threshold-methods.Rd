@@ -26,7 +26,9 @@ are retained (two-tailed), as in \code{conn_comp()}}
 \item{index}{the index/column of the underlying data matrix to cluster}
 }
 \value{
-A thresholded surface object of the same class as \code{x}
+A \code{NeuroSurface} in which vertices outside the retained clusters
+are 0 and missing values remain \code{NA}. For a
+\code{NeuroSurfaceVector}, it holds the column selected by \code{index}.
 }
 \description{
 Apply Cluster-Extent Threshold to Surface Data

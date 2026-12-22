@@ -3,11 +3,11 @@
 NULL
 
 .onLoad <- function(libname, pkgname) {
-  # Force NULL device on headless systems (including CRAN)
-  # This prevents segfaults when rgl tries to access OpenGL in environments
-  # without a display server
-  if (!interactive() || identical(Sys.getenv("RGL_USE_NULL"), "TRUE")) {
-    # Set the rgl.useNULL option to TRUE
+  # Default to rgl's NULL device in batch sessions, where opening an OpenGL
+  # window can crash R when there is no display. A device the user chose, by
+  # option or by rgl's own environment variable, is left alone.
+  if (!interactive() && is.null(getOption("rgl.useNULL")) &&
+      !nzchar(Sys.getenv("RGL_USE_NULL"))) {
     options(rgl.useNULL = TRUE)
   }
 }

@@ -2,14 +2,17 @@
 % Please edit documentation in R/Arith.R
 \name{Compare,NeuroSurface,numeric-method}
 \alias{Compare,NeuroSurface,numeric-method}
+\alias{Compare,numeric,NeuroSurface-method}
 \title{Comparison Operations for NeuroSurface Objects}
 \usage{
 \S4method{Compare}{NeuroSurface,numeric}(e1, e2)
+
+\S4method{Compare}{numeric,NeuroSurface}(e1, e2)
 }
 \arguments{
-\item{e1}{the left operand}
-
-\item{e2}{the right operand}
+\item{e1, e2}{a \code{NeuroSurface} and a numeric operand, in either order. The
+numeric operand must have length 1 or one value per element of the surface's
+data; other lengths are an error.}
 }
 \value{
 NeuroSurface object with comparison results

@@ -20,3 +20,6 @@ Averages computed curvature over mesh neighbors before display. This is an
 anatomical texture operation: neither coordinates nor statistical overlays
 are modified. Prefer a native curvature/sulcal metric when available.
 }
+\examples{
+anatomical_curvature(example_surface_geometry(), iterations = 1)
+}

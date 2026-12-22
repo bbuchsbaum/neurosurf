@@ -20,15 +20,18 @@ find_roi_boundaries(
 
 \item{faces}{Integer matrix of face indices (\eqn{m \times 3}, 1-based).}
 
-\item{vertex_id}{Integer vector of ROI labels for each vertex (length \eqn{n}).}
+\item{vertex_id}{Integer vector of ROI labels for each vertex (length \eqn{n}).
+Vertices labelled \code{NA} belong to no ROI: borders with them are found,
+but they have no boundary or component count of their own. A \code{"midpoint"}
+segment lying on the unlabelled side has \code{boundary_roi_id} \code{NA}.}
 
 \item{boundary_method}{One of \code{"midpoint"}, \code{"faces"},
 \code{"edge_vertices"}, or \code{"smooth"}.}
 
 \item{verbose}{Logical; if \code{TRUE}, print progress messages.}
 
-\item{use_cpp}{Logical; if \code{TRUE}, use optimized C++ implementation
-(applies to \code{"edge_vertices"} only).}
+\item{use_cpp}{Ignored. The separate R implementation has been removed; the
+argument is kept so that existing calls keep working.}
 
 \item{boundary_smooth}{Non-negative integer membership-smoothing iterations
 for \code{"smooth"}. Zero reproduces midpoint segment geometry.}
@@ -44,15 +47,19 @@ A list with elements:
 \code{nrow(faces)} indicating boundary faces.
 For \code{"midpoint"}: list of \eqn{2 \times 3} coordinate matrices, one
 per contour segment.
-For \code{"edge_vertices"}: list of coordinate matrices (\eqn{k \times 3})
-giving boundary polygons for each connected ROI component.}
+For \code{"edge_vertices"}: list of coordinate matrices (\eqn{k \times 3}),
+one per boundary path. Closed loops repeat their first point.}
 \item{\code{boundary_roi_id}}{Integer vector giving the ROI id associated
-with each boundary polygon (empty for \code{"faces"}).}
-\item{\code{roi_components}}{Integer vector giving the number of connected
-components for each ROI (indexed parallel to \code{sort(unique(vertex_id))}).}
+with each boundary path (empty for \code{"faces"}).}
+\item{\code{roi_components}}{Integer vector parallel to
+\code{sort(unique(vertex_id))}. For \code{"midpoint"}: the number of
+connected components of each ROI on the mesh. For \code{"edge_vertices"}:
+the number of boundary paths of each ROI.}
 \item{\code{boundary_verts}}{For \code{"edge_vertices"}: list of integer
-vectors giving the vertex ids used for each boundary polygon; \code{NULL}
+vectors giving the vertex ids used for each boundary path; \code{NULL}
 for \code{"faces"}.}
+\item{\code{closed}}{For \code{"edge_vertices"}: logical vector, \code{TRUE}
+for closed loops and \code{FALSE} for open chains.}
 }
 For \code{"smooth"}, \code{boundary} contains ordered polylines (closed
 paths repeat their first point). Additional fields are \code{label_pair}
@@ -87,9 +94,12 @@ partition guided by smoothed memberships. Original vertex labels and
 mesh-edge parcel adjacency are preserved, including small parcels.
 \item \code{"faces"}: returns a logical vector indicating which faces lie
 on a boundary between ROIs.
-\item \code{"edge_vertices"}: returns boundary polygons traced through
-mesh vertices. Borders are traced along vertices on both sides of a
-boundary, which can read as a thicker double line on coarse meshes.
+\item \code{"edge_vertices"}: returns boundary paths traced through mesh
+vertices, using every boundary edge once. Paths are closed loops except
+where a boundary dead-ends, at the rim of an open mesh or along a
+one-vertex-wide spur; those are open chains. Borders are traced along
+vertices on both sides of a boundary, which can read as a thicker double
+line on coarse meshes.
 }
 
 The smooth mode uses distinct one-ring neighbours and a lazy mean

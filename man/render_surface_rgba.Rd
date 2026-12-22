@@ -39,7 +39,8 @@ render_surface_rgba(
 )
 }
 \arguments{
-\item{geometry}{A \link{SurfaceGeometry} object.}
+\item{geometry}{A \link{SurfaceGeometry} object. Lateral and medial views need
+its hemisphere to be left or right.}
 
 \item{vertex_values}{Numeric value per vertex.}
 
@@ -68,7 +69,9 @@ camera with a small, explicit obliquity.}
 high values. With a positive threshold the palette spans only the
 suprathreshold range: for a two-sided map the first half of the colours
 is the negative ramp and the second half the positive ramp. \code{NULL} uses a
-default suited to \code{tail}.}
+default suited to \code{tail}; the two-sided default is always centred on
+zero, each half spanning its own side of \code{limits}. Without a threshold,
+colours you supply are spread evenly over \code{limits}.}
 
 \item{limits}{Numeric scalar-color limits.}
 
@@ -159,4 +162,15 @@ original vertices keep their positions and values, and each new vertex's
 scalar value is clamped to the range of its edge's endpoints, so
 subdivision smooths threshold contours without creating suprathreshold
 regions that linear interpolation would not.
+}
+\examples{
+geom <- example_surface_geometry()
+panel <- render_surface_rgba(geom, c(-2, 0, 1, 3), camera = "dorsal",
+                             width = 120, height = 100, antialias = 1)
+dim(panel$rgba)
+surface_panels(panel)
+}
+\seealso{
+\code{\link[=surface_figure]{surface_figure()}} for a finished multi-view figure,
+\code{\link[=surface_panels]{surface_panels()}} to lay panels out, \code{\link[=write_surface_rgba]{write_surface_rgba()}} for PNG.
 }

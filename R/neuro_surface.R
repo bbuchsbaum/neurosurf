@@ -167,12 +167,19 @@ setMethod(f="nodes", signature=c(x="NeuroSurfaceVector"),
 #' @param index the index/column of the underlying data matrix to cluster
 setMethod(f="conn_comp", signature=c(x="NeuroSurfaceVector"),
           def=function(x, threshold, index=1) {
-            vals <- x@data[,index]
-            surf <- NeuroSurface(x@geometry, indices=x@indices, vals)
-            callGeneric(surf, threshold)
-
+            conn_comp(.surface_column(x, index), threshold)
           })
 
+#' One column of a surface vector as a NeuroSurface
+#'
+#' Rows of a NeuroSurfaceVector are vertices; a NeuroSurface holds one value per
+#' entry of `indices`.
+#' @noRd
+#' @keywords internal
+.surface_column <- function(x, index) {
+  NeuroSurface(x@geometry, indices = x@indices,
+               data = as.numeric(x@data[x@indices, index]))
+}
 
 #' @export
 #' @param threshold the two-element threshold \code{c(lower, upper)} used to define
@@ -183,14 +190,8 @@ setMethod(f="conn_comp", signature=c(x="NeuroSurfaceVector"),
 #' @rdname cluster_threshold-methods
 setMethod(f="cluster_threshold", signature=c(x="NeuroSurfaceVector"),
           def=function(x, threshold, size=10, index=1) {
-            # Create a temporary NeuroSurface for component analysis
-            vals <- x@data[,index]
-            surf <- NeuroSurface(x@geometry, indices=x@indices, vals)
-            ret <- conn_comp(surf, threshold)
-            surf@data[ret$size@data < size] <- 0
-            surf
-})
-
+            cluster_threshold(.surface_column(x, index), threshold, size = size)
+          })
 
 
 
@@ -198,12 +199,11 @@ setMethod(f="cluster_threshold", signature=c(x="NeuroSurfaceVector"),
 #' @rdname cluster_threshold-methods
 setMethod(f="cluster_threshold", signature=c(x="NeuroSurface"),
           def=function(x, threshold, size=10) {
-
-            ret <- conn_comp(x, threshold)
-            x@data[ret$size@data < size] <- 0
+            extent <- conn_comp(x, threshold)$size@data
+            remove <- (extent == 0 | extent < size) & !is.na(x@data)
+            x@data[remove] <- 0
             x
-})
-
+          })
 
 #' Compute Connected Components on a Surface
 #'
@@ -229,6 +229,8 @@ setMethod(f="cluster_threshold", signature=c(x="NeuroSurface"),
 #'   \item Assigning component indices and sizes to the original vertices.
 #' }
 #' Vertices that do not pass the threshold are assigned a value of 0 in both output surfaces.
+#' A missing value never passes. Vertices without data (those not listed in
+#' \code{indices(x)}) belong to no component and do not connect their neighbours.
 #'
 #' @examples
 #' # Load a sample surface from the package
@@ -277,17 +279,22 @@ setMethod(f="cluster_threshold", signature=c(x="NeuroSurface"),
 #' @rdname conn_comp-methods
 setMethod(f="conn_comp", signature=c(x="NeuroSurface"),
           def=function(x, threshold) {
-            keep <- x@data <= threshold[1] | x@data >= threshold[2]
+            if (!is.numeric(threshold) || length(threshold) != 2L ||
+                anyNA(threshold)) {
+              stop("'threshold' must be two numbers, c(lower, upper).",
+                   call. = FALSE)
+            }
             g <- graph(x@geometry)
-            vs <- igraph::V(g)[keep]
-            sg <- igraph::induced_subgraph(g, vs)
-            comps <- igraph::components(sg)
+            pass <- x@data <= threshold[1] | x@data >= threshold[2]
+            # Subgraph vertices keep the order they have in the full graph.
+            verts <- sort(x@indices[which(pass)])
+            comps <- igraph::components(igraph::induced_subgraph(g, verts))
 
-            memb <- numeric(length(keep))
-            memb[keep] <- comps$membership
-
-            sizes <- numeric(length(keep))
-            sizes[keep] <- comps$csize[comps$membership]
+            by_vertex <- numeric(igraph::vcount(g))
+            by_vertex[verts] <- comps$membership
+            memb <- by_vertex[x@indices]
+            by_vertex[verts] <- comps$csize[comps$membership]
+            sizes <- by_vertex[x@indices]
 
             index_surf <- NeuroSurface(x@geometry, x@indices, memb)
             size_surf <- NeuroSurface(x@geometry, x@indices, sizes)
@@ -302,14 +309,15 @@ setMethod(f="conn_comp", signature=c(x="NeuroSurface"),
 #'
 #' @rdname series-methods
 #' @param x the object to extract the series from
-#' @param i the indices of the series to extract
+#' @param i the vertex numbers of the series to extract
 #' @return A matrix with time points in rows and the requested vertices in
 #'   columns, i.e. \code{T x length(i)} for a \code{NeuroSurfaceVector} with
 #'   \code{T} time points, matching the \code{neuroim2::series()} convention for
 #'   \code{NeuroVec}. The orientation does not depend on whether \code{i} is
 #'   stored as integer or double; a single index gives a \code{T x 1} matrix.
 #'   For a \code{NeuroSurface} (one value per vertex) the result is a
-#'   \code{1 x length(i)} matrix.
+#'   \code{1 x length(i)} matrix, with \code{NA} for vertices that are not
+#'   listed in \code{indices(x)}.
 #' @export
 setMethod("series", signature(x="NeuroSurfaceVector", i="numeric"),
           def=function(x, i) {
@@ -330,7 +338,8 @@ setMethod("series", signature(x="NeuroSurfaceVector", i="numeric"),
 setMethod("series_roi", signature(x="NeuroSurfaceVector", i="numeric"),
           def=function(x, i) {
             m <- as.matrix(series(x,i))
-            ROISurfaceVector(geometry=x@geometry, indices=i, data=m)
+            ROISurfaceVector(geometry=resolve_surface_geometry(x@geometry),
+                             indices=i, data=m)
           })
 
 
@@ -357,7 +366,8 @@ setMethod("series", signature(x="NeuroSurfaceVector", i="ROISurface"),
 setMethod("series_roi", signature(x="NeuroSurfaceVector", i="ROISurface"),
           def=function(x, i) {
             mat <- series(x, indices(i))
-            ROISurfaceVector(x@geometry, indices(i), as.matrix(mat))
+            ROISurfaceVector(resolve_surface_geometry(x@geometry), indices(i),
+                             as.matrix(mat))
           })
 
 
@@ -365,19 +375,38 @@ setMethod("series_roi", signature(x="NeuroSurfaceVector", i="ROISurface"),
 #' @export
 setMethod("series", signature(x="NeuroSurface", i="numeric"),
           def=function(x, i) {
-            Matrix::t(x@data[i])
+            i <- .coerce_surface_indices(i, field = "'i'")
+            if (any(i < 1L | i > .surface_vertex_count(x@geometry))) {
+              stop("'i' contains indices outside the geometry", call. = FALSE)
+            }
+            matrix(x@data[match(i, x@indices)], nrow = 1L)
           })
 
 #' Map Values for NeuroSurface with List Lookup
 #'
 #' @param x a \code{NeuroSurface} object
-#' @param lookup a list of values to map
+#' @param lookup a list of single replacement values. If the list is named, each
+#'   name is the data value to replace, as in \code{list("5" = 1, "7" = 2)}. If it
+#'   is unnamed, the first element replaces 1, the second replaces 2, and so on.
+#'   Data values without a match become 0.
 #' @return A \code{NeuroSurface} object with remapped values
 #' @rdname map_values-NeuroSurface-list-method
 #' @export
 setMethod("map_values", signature(x="NeuroSurface", lookup="list"),
           def=function(x,lookup) {
-            outv <- unlist(lookup[as.vector(x@data)])
+            if (!length(lookup) || any(lengths(lookup) != 1L)) {
+              stop("'lookup' must be a list of single values", call. = FALSE)
+            }
+            keys <- if (is.null(names(lookup))) {
+              seq_along(lookup)
+            } else {
+              suppressWarnings(as.numeric(names(lookup)))
+            }
+            if (anyNA(keys)) {
+              stop("names of 'lookup' must be numeric data values", call. = FALSE)
+            }
+            outv <- as.numeric(unlist(lookup))[match(as.vector(x@data), keys)]
+            outv[is.na(outv)] <- 0
             NeuroSurface(geometry=x@geometry, indices=x@indices, data=outv)
 
           })
@@ -692,7 +721,7 @@ setMethod(f="show", signature=signature("NeuroSurface"),
 
             cat(title("  Data Summary:"), "\n")
             if (num_data_indices > 0) {
-                data_summary <- summary(object@data[object@indices]) # Summarize only the valid data
+                data_summary <- summary(object@data)
                 cat("  ", subtitle("Min:"), "    ", highlight(format(data_summary[["Min."]], digits=4)), "\n", sep="")
                 cat("  ", subtitle("Median:"), "", highlight(format(data_summary[["Median"]], digits=4)), "\n", sep="")
                 cat("  ", subtitle("Mean:"), "  ", highlight(format(data_summary[["Mean"]], digits=4)), "\n", sep="")
@@ -769,7 +798,7 @@ setMethod(f="[[", signature=signature(x = "NeuroSurfaceVector", i = "numeric"),
 #' @return A numeric matrix or vector of the extracted data subset
 setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "numeric", j = "numeric", drop="ANY"),
           def=function (x, i, j, ..., drop=TRUE) {
-            x@data[i,j]
+            x@data[i, j, drop = drop]
 
           })
 
@@ -787,7 +816,7 @@ setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "numeric", j 
 #' @return A numeric matrix or vector of extracted column data
 setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "missing", j = "numeric", drop="ANY"),
           def=function (x, i, j, ..., drop=TRUE) {
-            x@data[,j]
+            x@data[, j, drop = drop]
           })
 
 
@@ -806,7 +835,7 @@ setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "missing", j 
 #' @return A numeric matrix or vector of extracted row data
 setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "numeric", j = "missing", drop="ANY"),
           def=function (x, i, j, ..., drop=TRUE) {
-            x@data[i,]
+            x@data[i, , drop = drop]
           })
 
 #' Extract All Data from NeuroSurfaceVector
@@ -823,7 +852,7 @@ setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "numeric", j 
 #' @return A numeric matrix containing all data
 setMethod(f="[", signature=signature(x = "NeuroSurfaceVector", i = "missing", j = "missing", drop="ANY"),
           def=function (x, i, j, ..., drop=TRUE) {
-            x@data[,]
+            x@data[, , drop = drop]
           })
 
 #' @export

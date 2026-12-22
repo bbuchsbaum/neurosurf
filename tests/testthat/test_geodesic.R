@@ -158,7 +158,8 @@ test_that("medoid vs euclidean parcel centroids diverge when geometry is skewed"
   )
 
   expect_equal(cent_medoid$centroid_vertex, 3L)  # graph medoid (shortest mean path)
-  expect_equal(cent_euclid$centroid_vertex, 2L)  # nearest Euclidean COM
+  # The centre of mass is (1.05, 1.5, 0); vertex 4 is nearest to it.
+  expect_equal(cent_euclid$centroid_vertex, 4L)
   expect_false(identical(cent_medoid$centroid_vertex,
                          cent_euclid$centroid_vertex))
 })

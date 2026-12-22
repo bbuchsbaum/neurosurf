@@ -9,7 +9,10 @@
 \arguments{
 \item{x}{a \code{NeuroSurface} object}
 
-\item{lookup}{a list of values to map}
+\item{lookup}{a list of single replacement values. If the list is named, each
+name is the data value to replace, as in \code{list("5" = 1, "7" = 2)}. If it
+is unnamed, the first element replaces 1, the second replaces 2, and so on.
+Data values without a match become 0.}
 }
 \value{
 A \code{NeuroSurface} object with remapped values

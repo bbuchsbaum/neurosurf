@@ -26,3 +26,7 @@ NeuroSurface object with arithmetic operation results
 \description{
 Arithmetic Operations for NeuroSurface Objects
 }
+\details{
+A numeric operand must have length 1 or one value per element of the
+surface's data; other lengths are an error.
+}

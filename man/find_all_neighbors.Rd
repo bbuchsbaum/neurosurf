@@ -34,9 +34,15 @@ Identifies all neighboring nodes within a specified radius for a given surface m
 }
 \details{
 The function supports three distance metrics: Euclidean, geodesic, and spherical.
-For spherical distances, the surface is assumed to be a sphere.
-The internal k-nearest-neighbor search is capped at \code{vcount(g) - 1} to avoid
-requesting more neighbors than exist in the graph.
+Every node closer than \code{radius} is returned: the node itself first, then
+its neighbors in order of increasing distance. The cost depends on the number
+of \code{nodes} requested and the size of their neighborhoods, not on the size
+of the mesh. \code{edgeWeights} are used by the geodesic metric only and must
+be non-negative.
+
+For spherical distances, the surface is assumed to be a sphere. Its center is
+taken to be the origin, or is estimated from the vertices if they are not
+centered there.
 }
 \examples{
 # Load a sample inflated surface from the package
