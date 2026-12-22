@@ -31,12 +31,12 @@ renders and draws in one step. This function exposes the rendering stage
 alone for custom composition.
 }
 \examples{
-\donttest{
-geom <- example_surface_geometry()
-p <- surface_plot(geom)
+p <- surface_plot(example_surface_geometry(), views = c("lateral", "dorsal"))
+p$layout$views
+# Rendering needs an OpenGL window
 if (interactive()) {
   rendered <- render_surface_plot(p)
-}
+  length(rendered$panels)
 }
 
 }

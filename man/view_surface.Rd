@@ -59,7 +59,8 @@ The length should match the number of vertices in \code{surfgeom}.}
 base color for the surface. If \code{vals} or \code{vert_clrs} are provided, this color
 is blended with the data/vertex colors. The default, \code{NULL}, shades
 the surface by its curvature (sulci dark, gyri light) with
-\code{\link{curv_cols_smooth}}; use \code{NA} for no base colour.}
+\code{\link{curv_cols_smooth}}; use \code{NA} for no base colour, which
+leaves uncoloured vertices white.}
 
 \item{alpha}{A numeric value between 0 (fully transparent) and 1 (fully opaque)
 controlling the overall transparency of the surface. Defaults to 1.}
@@ -70,8 +71,9 @@ and added to the mesh, which improves the appearance of lighting effects.}
 \item{thresh}{An optional numeric vector of length 2, \code{c(lower, upper)}.
 Values \emph{inside} this band are not coloured, so the base colour shows
 through. With a base colour, opacity ramps up over a short band past
-each limit (a quarter of the larger limit's magnitude) so cluster edges
-fade smoothly.
+each limit (a quarter of the larger finite limit's magnitude) so cluster
+edges fade smoothly. Use an infinite limit for a one-sided threshold, e.g.
+\code{c(-Inf, 2)}.
 Defaults to NULL (no thresholding).}
 
 \item{irange}{An optional numeric vector of length 2, \code{c(min, max)}. Specifies
@@ -190,9 +192,10 @@ can be computationally intensive.
 \examples{
 \donttest{
 surf_geom <- example_surface_geometry()
-if (interactive()) {
-  view_surface(surf_geom, viewpoint = "lateral")
-}
+null_device <- options(rgl.useNULL = !interactive())
+view_surface(surf_geom, vals = 1:4, viewpoint = "lateral")
+rgl::close3d()
+options(null_device)
 }
 
 }

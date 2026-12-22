@@ -31,7 +31,8 @@ one numeric vector per hemisphere.}
 \item{indices}{Optional 1-based vertex indices with the same structure and
 lengths as \code{values}. Omit for full-vertex maps.}
 
-\item{colormap}{A surfview colormap name or a character vector of colors.}
+\item{colormap}{A surfview colormap name or a character vector of colors,
+which are blended evenly from the lower to the upper limit.}
 
 \item{limits}{Optional finite display limits. By default they are computed
 from finite values across hemispheres.}

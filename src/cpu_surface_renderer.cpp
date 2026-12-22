@@ -544,3 +544,85 @@ Rcpp::List cpp_rasterize_surface_gbuffer(const NumericMatrix& projected,
   w1v.attr("dim") = IntegerVector::create(height, width);
   return List::create(_["face"] = face, _["w0"] = w0v, _["w1"] = w1v);
 }
+
+// Classify label edges on a raster (column-major). A pixel is an edge when its
+// label differs from that of the pixel to its left or above it; outside the
+// raster counts as uncovered (-1). Classes, first match wins: 1 touches
+// uncovered, 2 touches a filled parcel, 3 touches the medial wall (0),
+// 4 any other label change; 0 is no edge.
+// [[Rcpp::export]]
+Rcpp::IntegerMatrix cpp_parcel_edge_class(const IntegerMatrix& labels,
+                                          const LogicalMatrix& filled) {
+  const int h = labels.nrow(), w = labels.ncol();
+  if (filled.nrow() != h || filled.ncol() != w) {
+    stop("labels and filled must have the same dimensions");
+  }
+  IntegerMatrix out(h, w);
+  for (int x = 0; x < w; ++x) {
+    for (int y = 0; y < h; ++y) {
+      const int here = labels(y, x);
+      const int left = x > 0 ? labels(y, x - 1) : -1;
+      const int above = y > 0 ? labels(y - 1, x) : -1;
+      if (here == left && here == above) continue;
+      if (here == -1 || left == -1 || above == -1) {
+        out(y, x) = 1;
+      } else if (filled(y, x) || (x > 0 && filled(y, x - 1)) ||
+                 (y > 0 && filled(y - 1, x))) {
+        out(y, x) = 2;
+      } else if (here == 0 || left == 0 || above == 0) {
+        out(y, x) = 3;
+      } else {
+        out(y, x) = 4;
+      }
+    }
+  }
+  return out;
+}
+
+// Dilate a mask by a disc: offsets with dx^2 + dy^2 <= radius^2 + 0.5.
+// [[Rcpp::export]]
+Rcpp::LogicalMatrix cpp_dilate_mask(const LogicalMatrix& mask, int radius) {
+  if (radius <= 0) return mask;
+  const int h = mask.nrow(), w = mask.ncol();
+  // No offset longer than the raster can land inside it.
+  radius = std::min(radius, std::max(h, w));
+  std::vector<int> reach(2 * radius + 1);
+  const double limit = static_cast<double>(radius) * radius + 0.5;
+  for (int dx = -radius; dx <= radius; ++dx) {
+    reach[dx + radius] = static_cast<int>(
+      std::floor(std::sqrt(limit - static_cast<double>(dx) * dx)));
+  }
+  LogicalMatrix out(h, w);
+  for (int x = 0; x < w; ++x) {
+    for (int y = 0; y < h; ++y) {
+      if (mask(y, x) != TRUE) continue;
+      for (int dx = -radius; dx <= radius; ++dx) {
+        const int tx = x + dx;
+        if (tx < 0 || tx >= w) continue;
+        const int r = reach[dx + radius];
+        const int y1 = std::min(h - 1, y + r);
+        for (int ty = std::max(0, y - r); ty <= y1; ++ty) out(ty, tx) = TRUE;
+      }
+    }
+  }
+  return out;
+}
+
+// Mean of each ss x ss block.
+// [[Rcpp::export]]
+Rcpp::NumericMatrix cpp_box_downsample(const NumericMatrix& m, int ss) {
+  if (ss < 1) stop("ss must be positive");
+  const int h = m.nrow() / ss, w = m.ncol() / ss;
+  NumericMatrix out(h, w);
+  const double cells = static_cast<double>(ss) * ss;
+  for (int x = 0; x < w; ++x) {
+    for (int y = 0; y < h; ++y) {
+      double sum = 0.0;
+      for (int a = 0; a < ss; ++a) {
+        for (int b = 0; b < ss; ++b) sum += m(y * ss + a, x * ss + b);
+      }
+      out(y, x) = sum / cells;
+    }
+  }
+  return out;
+}

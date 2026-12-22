@@ -67,11 +67,13 @@ NULL
 #'   The plot is drawn as a side-effect.
 #'
 #' @examples
-#' \donttest{
 #' geom <- example_surface_geometry()
+#' # The same plot in steps; print it or use plot() to draw it
+#' p <- add_surface_layer(surface_plot(geom), data = 1:4, cmap = "viridis")
+#' p$layers[[1]]$color_range
+#' # Rendering needs an OpenGL window
 #' if (interactive()) {
-#'   show_surface_plot(geom, data = rnorm(nrow(coords(geom))))
-#' }
+#'   show_surface_plot(geom, data = 1:4)
 #' }
 #'
 #' @export
@@ -176,10 +178,13 @@ show_surface_plot <- function(lh,
 #'
 #' @examples
 #' \donttest{
-#' fs <- load_fsaverage_std8("inflated")
-#' p  <- surface_plot(fs$lh, fs$rh)
-#' # roi_labels <- ... # per-vertex ROI ids
-#' # p <- add_atlas_outline(p, roi_labels)
+#' geom <- load_fsaverage_std8("inflated")$lh
+#' # Four regions along the anterior-posterior axis
+#' regions <- as.integer(cut(coords(geom)[, 2], 4))
+#' p <- surface_plot(geom)
+#' p <- add_surface_layer(p, coords(geom)[, 3], label = "height")
+#' p <- add_atlas_outline(p, regions)
+#' length(p$layers)
 #' }
 #'
 #' @export
@@ -403,16 +408,20 @@ surface_plot <- function(lh,
 #'   short segments along the boundary polyline.
 #' @param hemi One of \code{"both"}, \code{"left"}, or \code{"right"},
 #'   indicating which hemispheres the supplied \code{data} apply to when a
-#'   single numeric vector is given.
+#'   single numeric vector is given. For one hemisphere, \code{data} holds that
+#'   hemisphere's values, the values at \code{vertices}, or a vector covering
+#'   both hemispheres from which its part is taken.
 #'
 #' @return A modified \code{"neurosurf_plot"} object.
 #'
 #' @examples
-#' \donttest{
-#' # Requires FreeSurfer-like surface files
-#' # sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-#' # sp <- add_surface_layer(sp, data = rnorm(163842))
-#' }
+#' geom <- example_surface_geometry()
+#' p <- surface_plot(geom)
+#' p <- add_surface_layer(p, data = c(-2, -1, 1, 2), thresh = 1.5,
+#'                        color_range = c(-2, 2))
+#' # Values at some vertices only; the rest are filled in
+#' p <- add_surface_layer(p, data = c(1, 3), vertices = c(2, 4), hemi = "left")
+#' p$layers[[2]]$data$left
 #'
 #' @export
 add_surface_layer <- function(x,
@@ -605,12 +614,11 @@ add_surface_layer <- function(x,
 #' @return A modified \code{"neurosurf_plot"} object.
 #'
 #' @examples
-#' \donttest{
-#' # Requires FreeSurfer-like surface files
-#' # sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-#' # vectors <- matrix(rnorm(163842 * 3), ncol = 3)
-#' # sp <- add_vector_layer(sp, vectors = vectors)
-#' }
+#' geom <- example_surface_geometry()
+#' p <- surface_plot(geom)
+#' # One vector per vertex, pointing away from the origin
+#' p <- add_vector_layer(p, vectors = coords(geom), color = "blue")
+#' length(p$vector_layers)
 #'
 #' @export
 add_vector_layer <- function(x,
@@ -691,12 +699,12 @@ add_vector_layer <- function(x,
 #'   higher-level figure drawing utilities.
 #'
 #' @examples
-#' \donttest{
-#' geom <- example_surface_geometry()
-#' p <- surface_plot(geom)
+#' p <- surface_plot(example_surface_geometry(), views = c("lateral", "dorsal"))
+#' p$layout$views
+#' # Rendering needs an OpenGL window
 #' if (interactive()) {
 #'   rendered <- render_surface_plot(p)
-#' }
+#'   length(rendered$panels)
 #' }
 #'
 #' @seealso \code{\link{surface_plot}}, \code{\link{add_surface_layer}},
@@ -714,6 +722,12 @@ render_surface_plot <- function(x,
 
   old_useNULL <- getOption("rgl.useNULL")
   on.exit(options(rgl.useNULL = old_useNULL), add = TRUE)
+
+  # The off-screen device of the panel being drawn, closed even if it fails.
+  panel_device <- NULL
+  on.exit(if (!is.null(panel_device)) {
+    try(rgl::close3d(panel_device), silent = TRUE)
+  }, add = TRUE)
 
   # Headless builds (e.g. knitr / pkgdown with rgl.useNULL = TRUE) cannot
   # produce a real GL snapshot -- rgl.snapshot() returns black images. When
@@ -766,6 +780,7 @@ render_surface_plot <- function(x,
         rgl::open3d()
         rgl::par3d(windowRect = c(0, 0, w, h))
       }
+      panel_device <- rgl::cur3d()
     }
 
     # Basic background support
@@ -972,7 +987,8 @@ render_surface_plot <- function(x,
         hemi = h_spec,
         aspect = ncol(img) / nrow(img)
       )
-      rgl::close3d()
+      rgl::close3d(panel_device)
+      panel_device <- NULL
     }
   }
 
@@ -1004,11 +1020,11 @@ render_surface_plot <- function(x,
 #' @return A \code{grob} object that can be drawn with \code{grid::grid.draw()}.
 #'
 #' @examples
-#' \donttest{
-#' # Requires FreeSurfer-like surface files
-#' # sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-#' # g <- draw_surface_plot(sp)
-#' # grid::grid.draw(g)
+#' geom <- example_surface_geometry()
+#' p <- add_surface_layer(surface_plot(geom, views = "lateral"), 1:4)
+#' # Rendering needs an OpenGL window
+#' if (interactive()) {
+#'   grid::grid.draw(draw_surface_plot(p))
 #' }
 #'
 #' @export
@@ -1106,7 +1122,8 @@ draw_surface_plot <- function(x,
 
   cb_grob <- .ns_build_colorbars(color_layers,
                                  location = cbar_location,
-                                 cbar_kws = cb_kws)
+                                 cbar_kws = cb_kws,
+                                 base = grDevices::gray(x$brightness %||% 0.5))
 
   if (cbar_location == "bottom") {
     outer <- grid::frameGrob(layout = grid::grid.layout(nrow = 2L, ncol = 1L,
@@ -1329,17 +1346,6 @@ plot.neurosurf_plot <- function(x, ...) {
   invisible(dim(trimmed))
 }
 
-#' Supersample/Resize image for antialiasing (placeholder)
-#' @param img A raster image array
-#' @param scale_factor Scale factor for resizing (default 0.5)
-#' @return The resized image array
-#' @keywords internal
-.ns_resize_img <- function(img, scale_factor = 0.5) {
-  # Placeholder: for now we rely on grid::rasterGrob interpolation.
-  # Kept for future extension with magick/EBImage if desired.
-  img
-}
-
 .ns_normalize_surface <- function(x, hemi) {
   if (is.null(x)) {
     return(NULL)
@@ -1403,7 +1409,12 @@ plot.neurosurf_plot <- function(x, ...) {
     h_mat <- matrix(h, nrow = 1L)
   }
 
-  if (flip && n_hemi == 2L) {
+  if (flip && n_hemi == 2L && layout == "column") {
+    # One column: swap the hemisphere blocks, keeping each block's view order.
+    swap <- c(n_views + seq_len(n_views), seq_len(n_views))
+    v_mat <- v_mat[swap, , drop = FALSE]
+    h_mat <- h_mat[swap, , drop = FALSE]
+  } else if (flip && n_hemi == 2L) {
     v_mat <- v_mat[, ncol(v_mat):1L, drop = FALSE]
     h_mat <- h_mat[, ncol(h_mat):1L, drop = FALSE]
   }
@@ -1434,29 +1445,38 @@ plot.neurosurf_plot <- function(x, ...) {
 
   total <- n_left + n_right
 
+  if (hemi != "both") {
+    # One hemisphere's data: its own values, or its part of a vector covering
+    # both. A sparse vector is passed on as it is, to be placed by vertex id.
+    n_hemi <- if (hemi == "left") n_left else n_right
+    vals <- if (!n_hemi) {
+      NULL
+    } else if (length(data) == n_hemi || (allow_partial && length(data) != total)) {
+      data
+    } else if (length(data) == total) {
+      data[(if (hemi == "left") 0L else n_left) + seq_len(n_hemi)]
+    } else {
+      stop("Length of 'data' (", length(data), ") does not match the ", hemi,
+           " hemisphere (", n_hemi, ") or total number of vertices (",
+           total, ").")
+    }
+    out <- list(left = NULL, right = NULL)
+    if (!is.null(vals)) out[[hemi]] <- vals
+    return(out)
+  }
+
   if (length(data) != total) {
     if (!allow_partial) {
       stop("Length of 'data' (", length(data),
            ") does not match total number of vertices (",
            total, ").")
     }
-    if (hemi == "both") {
-      stop("Provide hemisphere-specific data or set hemi to 'left'/'right' ",
-           "when using sparse data.")
-    }
+    stop("Provide hemisphere-specific data or set hemi to 'left'/'right' ",
+         "when using sparse data.")
   }
 
-  if (hemi == "both") {
-    left_vals <- if (n_left) data[seq_len(n_left)] else NULL
-    right_vals <- if (n_right) data[n_left + seq_len(n_right)] else NULL
-  } else if (hemi == "left") {
-    left_vals <- if (n_left) data[seq_len(n_left)] else NULL
-    right_vals <- NULL
-  } else {
-    left_vals <- NULL
-    right_vals <- if (n_right) data[seq_len(n_right)] else NULL
-  }
-
+  left_vals <- if (n_left) data[seq_len(n_left)] else NULL
+  right_vals <- if (n_right) data[n_left + seq_len(n_right)] else NULL
   list(left = left_vals, right = right_vals)
 }
 
@@ -1615,11 +1635,11 @@ plot.neurosurf_plot <- function(x, ...) {
       next
     }
     n_vert <- nrow(coords(surf))
-    if (length(vals) == n_vert) {
+    verts <- vertices[[h]]
+    if (length(vals) == n_vert && length(verts) != n_vert) {
       out[[h]] <- vals
       next
     }
-    verts <- vertices[[h]]
     if (is.null(verts)) {
       stop("Layer data length for ", h, " (", length(vals),
            ") does not match number of vertices (", n_vert,
@@ -1646,10 +1666,6 @@ plot.neurosurf_plot <- function(x, ...) {
   smoothing <- match.arg(smoothing)
   n_vert <- nrow(coords(surf))
 
-  if (length(values) == n_vert) {
-    return(values)
-  }
-
   v_idx <- as.integer(vertices)
   if (any(v_idx < 1L | v_idx > n_vert)) {
     stop("vertex ids must be within [1, ", n_vert, "].")
@@ -1661,6 +1677,10 @@ plot.neurosurf_plot <- function(x, ...) {
   coords_all <- coords(surf)
   seeds <- rep(NA_real_, n_vert)
   seeds[v_idx] <- values
+  # Every vertex has its own value: nothing to fill.
+  if (all(seq_len(n_vert) %in% v_idx)) {
+    return(seeds)
+  }
 
   knn <- FNN::get.knnx(data = coords_all[v_idx, , drop = FALSE],
                        query = coords_all,
@@ -1672,22 +1692,17 @@ plot.neurosurf_plot <- function(x, ...) {
     return(filled)
   }
 
-  adj <- igraph::adjacent_vertices(graph(surf), seq_len(n_vert))
-  seed_mask <- rep(FALSE, n_vert)
-  seed_mask[v_idx] <- TRUE
-
+  # Each step replaces a vertex by the mean of itself and its neighbours,
+  # ignoring missing values; vertices with data stay fixed.
+  adj <- igraph::as_adjacency_matrix(graph(surf), sparse = TRUE)
+  adj <- adj + Matrix::Diagonal(n_vert)
   current <- filled
   for (i in seq_len(smoothing_steps)) {
-    updated <- current
-    for (v in seq_len(n_vert)) {
-      neigh <- adj[[v]]
-      vals <- current[c(v, neigh)]
-      vals <- vals[!is.na(vals)]
-      if (length(vals)) {
-        updated[v] <- mean(vals)
-      }
-    }
-    updated[seed_mask] <- filled[seed_mask]
+    known <- !is.na(current)
+    total <- as.numeric(adj %*% ifelse(known, current, 0))
+    count <- as.numeric(adj %*% as.numeric(known))
+    updated <- ifelse(count > 0, total / count, current)
+    updated[v_idx] <- filled[v_idx]
     current <- updated
   }
 
@@ -1933,7 +1948,8 @@ plot.neurosurf_plot <- function(x, ...) {
 
 .ns_build_colorbars <- function(layers,
                                 location = c("bottom", "right"),
-                                cbar_kws = list()) {
+                                cbar_kws = list(),
+                                base = grDevices::gray(0.5)) {
   location <- match.arg(location)
   if (!requireNamespace("grid", quietly = TRUE)) {
     stop("The 'grid' package is required for colour bar rendering.")
@@ -1956,12 +1972,17 @@ plot.neurosurf_plot <- function(x, ...) {
   for (i in seq_len(n_layers)) {
     layer <- layers[[i]]
     cols  <- .ns_cmap_to_colors(layer$cmap, n = 256L)
-    img   <- matrix(cols, nrow = 1L)
 
     rng <- layer$color_range
     if (any(!is.finite(rng))) {
       rng <- c(0, 1)
     }
+    # Hidden values show the surface, so the key shows its grey there.
+    if (!is.null(layer$thresh)) {
+      at <- seq(rng[1L], rng[2L], length.out = length(cols))
+      cols[at > layer$thresh[1L] & at < layer$thresh[2L]] <- base
+    }
+    img <- matrix(cols, nrow = 1L)
 
     ticks <- if (n_ticks > 1L) {
       seq(rng[1], rng[2], length.out = n_ticks)

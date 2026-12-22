@@ -136,15 +136,6 @@ test_that("public renderer is headless and writes a nonblank PNG", {
   expect_true(any(out$coverage))
 })
 
-test_that("outer contour ignores enclosed holes", {
-  coverage <- matrix(FALSE, 9, 9)
-  coverage[2:8, 2:8] <- TRUE
-  coverage[5, 5] <- FALSE
-  edge <- neurosurf:::.ns_outer_contour_mask(coverage)
-  expect_true(any(edge[2, 2:8]))
-  expect_false(any(edge[4:6, 4:6]))
-})
-
 test_that("camera modes are explicit and medial-wall outline is independent", {
   skip_if_not_installed("rgl")
   vertices <- rbind(c(0, 0, 0), c(1, 0, 0), c(1, 1, 0), c(0, 1, 0))
@@ -337,4 +328,54 @@ test_that("overlay colour stays readable at grazing incidence", {
     expect_lt(max(abs(front - edge)), 0.12 * 255)
     expect_gt(sum(edge), 0.88 * sum(front))
   }
+})
+
+test_that("the default two-sided palette is centred on zero for any limits", {
+  pal <- neurosurf:::.ns_default_palette("two_sided")
+  at <- function(limits, v, palette = pal) {
+    lut <- neurosurf:::.ns_overlay_lut(palette, limits, 0, "two_sided", 801L)
+    lut[which.min(abs(seq(limits[1], limits[2], length.out = 801L) - v)), 1:3]
+  }
+  warm <- function(rgb) rgb[[1]] > rgb[[3]]
+  # +1 was drawn blue with limits reaching further above zero than below.
+  expect_true(warm(at(c(-2, 6), 1)))
+  expect_false(warm(at(c(-2, 6), -1)))
+  expect_true(warm(at(c(-6, 2), 1)))
+  expect_false(warm(at(c(-6, 2), -1)))
+  expect_true(warm(at(c(0, 4), 0.5)))
+  expect_false(warm(at(c(-4, 0), -0.5)))
+  # Symmetric limits and the caller's own colours are unchanged.
+  expect_equal(at(c(-4, 4), 4), at(c(-2, 6), 6))
+  grey <- at(c(-2, 6), 2, c("#000000", "#FFFFFF"))
+  expect_true(grey[[1]] > 0.4 && grey[[1]] < 0.55)
+
+  auto <- neurosurf:::.ns_auto_palette(NULL, c(-2, 6))
+  rgb <- grDevices::col2rgb(auto[[round(255 * 3 / 8) + 1L]])
+  expect_gt(rgb[1], rgb[3])
+})
+
+test_that("constant values of any size can be drawn", {
+  geom <- example_surface_geometry()
+  for (value in c(1e9, -1e12, 1e-9, 0)) {
+    expect_s3_class(
+      render_surface_rgba(geom, rep(value, 4), width = 40, height = 30,
+                          camera = "dorsal", antialias = 1),
+      "surface_rgba"
+    )
+  }
+})
+
+test_that("lateral and medial views refuse an unknown hemisphere", {
+  vertices <- rbind(c(0, 0, 0), c(1, 0, 0), c(1, 1, 0), c(0, 1, 0))
+  faces <- rbind(c(0L, 1L, 2L), c(0L, 2L, 3L))
+  odd <- SurfaceGeometry(vertices, faces, hemi = "unknown")
+  expect_error(render_surface_rgba(odd, 1:4, camera = "lateral"), "unknown")
+  expect_error(render_surface_rgba(odd, 1:4, camera = "medial"), "unknown")
+  expect_s3_class(render_surface_rgba(odd, 1:4, camera = "dorsal", width = 40,
+                                      height = 30, antialias = 1),
+                  "surface_rgba")
+  basis <- neurosurf:::.ns_project_surface_camera
+  corner <- diag(3)
+  expect_equal(basis(corner, "lateral", "LH", width = 50, height = 50),
+               basis(corner, "lateral", "lh", width = 50, height = 50))
 })

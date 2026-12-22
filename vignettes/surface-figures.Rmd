@@ -36,7 +36,7 @@ if (
 }
 if (requireNamespace("ggplot2", quietly = TRUE) &&
     requireNamespace("albersdown", quietly = TRUE)) {
-  ggplot2::theme_set(
+  old_theme <- ggplot2::theme_set(
     albersdown::theme_albers(
       family = params$family,
       preset = params$preset
@@ -341,3 +341,7 @@ about the atlas; the default continuous-statistic view omits them.
   `NeuroSurface`, and related data structures.
 - `?surface_figure`, `?render_surface_rgba`, `?surface_threshold_segments`,
   and `?vol_to_surf` document the complete computational contracts.
+
+```{r restore, include=FALSE}
+if (exists("old_theme", inherits = FALSE)) ggplot2::theme_set(old_theme)
+```

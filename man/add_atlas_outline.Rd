@@ -64,10 +64,13 @@ outlines remain legible over filled statistical maps.
 }
 \examples{
 \donttest{
-fs <- load_fsaverage_std8("inflated")
-p  <- surface_plot(fs$lh, fs$rh)
-# roi_labels <- ... # per-vertex ROI ids
-# p <- add_atlas_outline(p, roi_labels)
+geom <- load_fsaverage_std8("inflated")$lh
+# Four regions along the anterior-posterior axis
+regions <- as.integer(cut(coords(geom)[, 2], 4))
+p <- surface_plot(geom)
+p <- add_surface_layer(p, coords(geom)[, 3], label = "height")
+p <- add_atlas_outline(p, regions)
+length(p$layers)
 }
 
 }

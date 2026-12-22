@@ -317,13 +317,6 @@ test_that(".ns_autocrop handles empty image", {
   expect_true(is.array(cropped))
 })
 
-test_that(".ns_resize_img returns image unchanged (placeholder)", {
-  img <- array(0.5, dim = c(100, 100, 3))
-  resized <- neurosurf:::.ns_resize_img(img)
-
-  expect_equal(dim(resized), dim(img))
-})
-
 test_that(".ns_cmap_to_colors generates color vectors", {
   cols <- neurosurf:::.ns_cmap_to_colors("viridis", n = 10)
   expect_length(cols, 10)
@@ -731,8 +724,7 @@ test_that("surface_plot with bilateral hemispheres", {
 
 # Tests for add_surface_layer with vertices parameter
 test_that("add_surface_layer with specific vertices", {
-  geom <- example_surface_geometry()
-  n <- nrow(coords(geom))
+  geom <- load_fsaverage_std8("inflated")$lh
 
   p <- surface_plot(geom)
   # Need to specify hemi when using sparse data with vertices
@@ -1019,4 +1011,81 @@ test_that("thresh with alpha < 1 applies opacity once (no double application)", 
   half <- mean(colour_dist(0.5, thresh = 0.15)[above])
   full <- mean(colour_dist(1, thresh = 0.15)[above])
   expect_equal(half / full, 0.5, tolerance = 0.05)
+})
+
+test_that("sparse one-hemisphere data land on their vertices", {
+  geom <- example_surface_geometry()
+  other <- scene_test_geometry("rh")
+  p <- surface_plot(geom, other)
+  layer <- add_surface_layer(p, c(5, 7), vertices = c(2, 4),
+                             hemi = "right")$layers[[1]]
+  expect_null(layer$data$left)
+  expect_equal(layer$data$right[c(2, 4)], c(5, 7))
+  expect_false(anyNA(layer$data$right))
+  # Values are placed by vertex id, whatever order they come in.
+  full <- add_surface_layer(p, list(left = 1:4), vertices = list(left = 4:1))
+  expect_equal(full$layers[[1]]$data$left, c(4, 3, 2, 1))
+  expect_error(add_surface_layer(p, 1:3, hemi = "left"), "does not match")
+})
+
+test_that("sparse smoothing averages each vertex with its neighbours", {
+  geom <- load_fsaverage_std8("inflated")$lh
+  n <- nrow(coords(geom))
+  idx <- seq(1L, n, by = 5L)
+  values <- sin(idx)
+  got <- neurosurf:::.ns_fill_sparse_data(geom, values, idx,
+                                          smoothing_steps = 2L)
+  start <- neurosurf:::.ns_fill_sparse_data(geom, values, idx,
+                                            smoothing_steps = 0L)
+  adj <- igraph::as_adj_list(neurosurf::graph(geom))
+  want <- start
+  for (step in 1:2) {
+    want <- vapply(seq_len(n), function(i) {
+      if (i %in% idx) start[i] else mean(want[c(i, as.integer(adj[[i]]))])
+    }, numeric(1))
+  }
+  expect_equal(got, want)
+})
+
+test_that("flip swaps the hemispheres in a column layout", {
+  geom <- example_surface_geometry()
+  layout <- function(flip) {
+    neurosurf:::.ns_set_layout(lh = geom, rh = geom, layout = "column",
+                               views = c("lateral", "medial"),
+                               mirror_views = FALSE, flip = flip)
+  }
+  expect_equal(layout(FALSE)$hemis, c("left", "left", "right", "right"))
+  expect_equal(layout(TRUE)$hemis, c("right", "right", "left", "left"))
+  expect_equal(layout(TRUE)$views, layout(FALSE)$views)
+})
+
+test_that("the colour bar greys out thresholded values", {
+  layer <- list(show_colorbar = TRUE, as_outline = FALSE,
+                cmap = c("blue", "red"), color_range = c(-2, 2),
+                thresh = c(-1, 1), label = "x")
+  colours <- function(layer) {
+    found <- character()
+    walk <- function(g) {
+      if (inherits(g, "rastergrob")) found <<- c(found, as.character(g$raster))
+      for (child in g$children) walk(child)
+      for (child in g$grobs) walk(child)
+    }
+    walk(neurosurf:::.ns_build_colorbars(list(layer)))
+    found
+  }
+  hidden <- colours(layer)
+  layer$thresh <- NULL
+  shown <- colours(layer)
+  expect_gt(length(hidden), 0L)
+  expect_equal(mean(hidden != shown), 0.5, tolerance = 0.05)
+  expect_equal(hidden[c(1L, length(hidden))], shown[c(1L, length(shown))])
+})
+
+test_that("a panel that fails leaves no rgl device open", {
+  skip_if_not_installed("rgl")
+  p <- surface_plot(example_surface_geometry(), views = "lateral")
+  before <- rgl::rgl.dev.list()
+  local_mocked_bindings(.ns_autocrop = function(...) stop("crop failed"))
+  expect_error(suppressWarnings(render_surface_plot(p)), "crop failed")
+  expect_equal(rgl::rgl.dev.list(), before)
 })

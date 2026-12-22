@@ -17,3 +17,10 @@ The normalized path, invisibly.
 \description{
 Write a deterministic surface raster to PNG
 }
+\examples{
+geom <- example_surface_geometry()
+panel <- render_surface_rgba(geom, 1:4, camera = "dorsal",
+                             width = 60, height = 50, antialias = 1)
+file <- write_surface_rgba(panel, tempfile(fileext = ".png"))
+unlink(file)
+}

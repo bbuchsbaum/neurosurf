@@ -37,8 +37,6 @@
   x,
   cmap = x@cols,
   vert_clrs = NULL,
-  irange = range(x@data, na.rm = TRUE),
-  thresh = c(0, 0),
   alpha = 1,
   specular = "black",
   bgcol = NULL,
@@ -72,8 +70,9 @@ clamped to the min/max colors. Defaults to the full range of \code{vals}.}
 \item{thresh}{An optional numeric vector of length 2, \code{c(lower, upper)}.
 Values \emph{inside} this band are not coloured, so the base colour shows
 through. With a base colour, opacity ramps up over a short band past
-each limit (a quarter of the larger limit's magnitude) so cluster edges
-fade smoothly.
+each limit (a quarter of the larger finite limit's magnitude) so cluster
+edges fade smoothly. Use an infinite limit for a one-sided threshold, e.g.
+\code{c(-Inf, 2)}.
 Defaults to NULL (no thresholding).}
 
 \item{alpha}{A numeric value between 0 (fully transparent) and 1 (fully opaque)
@@ -87,7 +86,8 @@ for a matte look. Set to a brighter colour for a glossier appearance.}
 base color for the surface. If \code{vals} or \code{vert_clrs} are provided, this color
 is blended with the data/vertex colors. The default, \code{NULL}, shades
 the surface by its curvature (sulci dark, gyri light) with
-\code{\link{curv_cols_smooth}}; use \code{NA} for no base colour.}
+\code{\link{curv_cols_smooth}}; use \code{NA} for no base colour, which
+leaves uncoloured vertices white.}
 
 \item{...}{extra args to send to \code{view_surface}}
 }

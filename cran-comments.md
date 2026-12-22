@@ -11,17 +11,17 @@ name string to accommodate the pkgcheck ORCID parser.
 
 ## Source package and documentation
 
-The locally built source tarball is approximately 4.4 MB. Built vignette
-files total approximately 3.0 MB. A CI gate audits the actual tarball and
+The locally built source tarball is approximately TODO MB. Built vignette
+files total approximately TODO MB. A CI gate audits the actual tarball and
 refuses source files above 10 MB or documentation above 5 MB.
 
-The RGL vignette contains one small interactive scene. Its other examples
-run on closed NULL devices, with a compact CPU illustration clearly marked
-as such. Building the vignettes does not require browser captures. Other
-interactive and static rendering examples are guarded according to their
-actual backend requirements.
+The live RGL article is published on the package website only and is
+excluded from the source package. Building the three vignettes needs no
+display, browser or network. Examples that need an OpenGL window are guarded
+by interactive().
 
-The active widget runtime is pinned to surfviewjs 1dfed43. Its matching
+The active widget runtime is pinned to surfviewjs 74657e8
+(version 3.3.0). Its matching
 readable source and exact npm lockfile are included in surfview-source.tar.xz;
 the runtime rebuild script verifies both the bundle and source archive hash.
 Full original notices for surfview, Three.js, colormap, fflate and lerp are
@@ -46,9 +46,9 @@ The installed package directory is never a default output destination.
 
 ## Check environments and results
 
-* Local: macOS Sonoma arm64, R 4.5.1, CRAN neuroim2 0.19.1;
-  `R CMD check --as-cran` including PDF manual: 0 errors, 0 warnings,
-  3 notes. Tests and all four vignette rebuilds passed.
+* Local: TODO platform, R version and neuroim2 version;
+  `R CMD check --as-cran` including PDF manual: TODO errors, TODO warnings,
+  TODO notes. TODO confirm tests and the three vignette rebuilds.
 * The release-branch GitHub Actions workflow checks macOS and Windows
   R-release, plus Linux R-release, R-devel and oldrel-1. Its Linux release
   job checks the audited tarball and retains that source artifact and its

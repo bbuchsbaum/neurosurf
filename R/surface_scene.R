@@ -111,6 +111,32 @@ setClass(
   }
 )
 
+# A colour map as the viewer accepts it: a preset name, or "#RRGGBB" strings.
+.scene_colormap <- function(colormap) {
+  if (!(is.character(colormap) && length(colormap) >= 1L &&
+        all(!is.na(colormap)) && all(nzchar(colormap)))) {
+    stop("'colormap' must be a name or non-empty character vector", call. = FALSE)
+  }
+  if (length(colormap) == 1L || all(grepl("^#[0-9A-Fa-f]{6}$", colormap))) {
+    return(colormap)
+  }
+  hex <- .surfwidget_hex(colormap, "colormap")
+  if (any(nchar(hex) > 7L)) {
+    warning("the alpha channel of 'colormap' is ignored; use 'opacity' or ",
+            "'magnitude_opacity'", call. = FALSE)
+  }
+  substr(hex, 1L, 7L)
+}
+
+# The viewer draws a colour vector as equal steps, without blending. Fill in
+# short vectors so the surface matches the continuous colour key. The original
+# colours stay at evenly spaced entries, so integer codes keep theirs.
+.scene_color_ramp <- function(colormap) {
+  n <- length(colormap)
+  if (n < 2L || n >= 128L) return(colormap)
+  grDevices::colorRampPalette(colormap)((n - 1L) * ceiling(255 / (n - 1L)) + 1L)
+}
+
 # Validate surface_layer(magnitude_opacity =) and return the manifest form.
 .scene_magnitude_opacity <- function(x) {
   if (is.null(x)) return(NULL)
@@ -271,7 +297,7 @@ setClass(
         call. = FALSE
       )
     }
-    limits <- range(finite)
+    limits <- .ns_widen_limits(range(finite))
   }
   if (!is.numeric(limits) || length(limits) != 2L ||
       any(!is.finite(limits)) || limits[1] > limits[2]) {
@@ -295,7 +321,8 @@ setClass(
 #'   one numeric vector per hemisphere.
 #' @param indices Optional 1-based vertex indices with the same structure and
 #'   lengths as \code{values}. Omit for full-vertex maps.
-#' @param colormap A surfview colormap name or a character vector of colors.
+#' @param colormap A surfview colormap name or a character vector of colors,
+#'   which are blended evenly from the lower to the upper limit.
 #' @param limits Optional finite display limits. By default they are computed
 #'   from finite values across hemispheres.
 #' @param opacity Numeric scalar between zero and one.
@@ -357,10 +384,7 @@ surface_layer <- function(name, values, indices = NULL, colormap = "viridis",
       call. = FALSE
     )
   }
-  if (!(is.character(colormap) && length(colormap) >= 1L &&
-        all(!is.na(colormap)) && all(nzchar(colormap)))) {
-    stop("'colormap' must be a name or non-empty character vector", call. = FALSE)
-  }
+  colormap <- .scene_colormap(colormap)
   if (!is.numeric(opacity) || length(opacity) != 1L ||
       !is.finite(opacity) || opacity < 0 || opacity > 1) {
     stop("'opacity' must be a finite scalar between 0 and 1", call. = FALSE)
@@ -646,6 +670,14 @@ surface_scene <- function(left = NULL, right = NULL, layers,
 #'
 #' @return A JSON-compatible named list. Directory mode also writes canonical
 #'   content-addressed assets to \code{asset_dir}.
+#' @examples
+#' scene <- surface_scene(
+#'   example_surface_geometry(),
+#'   layers = surface_layer("statistic", c(-2, -1, 1, 2)),
+#'   fallback = "Statistic on a small example surface.",
+#'   alt_text = "Example surface coloured by statistic."
+#' )
+#' names(surface_scene_manifest(scene))
 #' @export
 surface_scene_manifest <- function(scene, asset_mode = scene@asset_mode,
                                    asset_dir = NULL) {
@@ -756,7 +788,7 @@ surface_scene_manifest <- function(scene, asset_mode = scene@asset_mode,
         list(color = layer$color, boundary = "midpoint")
       } else {
         c(
-          list(colorMap = layer$colormap, limits = layer$limits),
+          list(colorMap = .scene_color_ramp(layer$colormap), limits = layer$limits),
           if (!is.null(layer$threshold)) list(threshold = layer$threshold),
           if (!is.null(layer$magnitude_opacity)) {
             list(magnitudeOpacity = layer$magnitude_opacity)
@@ -830,6 +862,18 @@ surface_scene_manifest <- function(scene, asset_mode = scene@asset_mode,
 #' file. Neither mode requires a runtime network connection.
 #'
 #' @seealso \code{\link{surface_scene}}, \code{\link{surfwidget}}
+#' @examples
+#' scene <- surface_scene(
+#'   example_surface_geometry(),
+#'   layers = surface_layer("statistic", c(-2, -1, 1, 2), limits = c(-2, 2)),
+#'   id = "example",
+#'   fallback = "Statistic on a small example surface.",
+#'   alt_text = "Example surface coloured by statistic."
+#' )
+#' folder <- tempfile("report")
+#' page <- write_surface_scene(scene, folder)
+#' list.files(folder)
+#' unlink(folder, recursive = TRUE)
 #' @export
 write_surface_scene <- function(scene, path, self_contained = FALSE,
                                 title = scene@id) {

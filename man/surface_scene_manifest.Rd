@@ -21,3 +21,12 @@ content-addressed assets to \code{asset_dir}.
 \description{
 Serialize a SurfaceScene as a surfview.scene.v1 manifest
 }
+\examples{
+scene <- surface_scene(
+  example_surface_geometry(),
+  layers = surface_layer("statistic", c(-2, -1, 1, 2)),
+  fallback = "Statistic on a small example surface.",
+  alt_text = "Example surface coloured by statistic."
+)
+names(surface_scene_manifest(scene))
+}

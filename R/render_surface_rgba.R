@@ -13,7 +13,8 @@
 #' subdivision smooths threshold contours without creating suprathreshold
 #' regions that linear interpolation would not.
 #'
-#' @param geometry A [SurfaceGeometry] object.
+#' @param geometry A [SurfaceGeometry] object. Lateral and medial views need
+#'   its hemisphere to be left or right.
 #' @param vertex_values Numeric value per vertex.
 #' @param anatomy_metric Optional numeric anatomy metric per vertex, such as
 #'   sulcal depth or curvature. Values are robustly scaled and mapped to the
@@ -42,7 +43,9 @@
 #'   high values. With a positive threshold the palette spans only the
 #'   suprathreshold range: for a two-sided map the first half of the colours
 #'   is the negative ramp and the second half the positive ramp. `NULL` uses a
-#'   default suited to `tail`.
+#'   default suited to `tail`; the two-sided default is always centred on
+#'   zero, each half spanning its own side of `limits`. Without a threshold,
+#'   colours you supply are spread evenly over `limits`.
 #' @param limits Numeric scalar-color limits.
 #' @param overlay_alpha Maximum overlay opacity.
 #' @param alpha_ramp Width of the opacity ramp above threshold.
@@ -88,6 +91,14 @@
 #'
 #' @return A `surface_rgba` list with raw RGBA, coverage, and overlay-alpha
 #'   arrays plus camera and rendering provenance.
+#' @seealso [surface_figure()] for a finished multi-view figure,
+#'   [surface_panels()] to lay panels out, [write_surface_rgba()] for PNG.
+#' @examples
+#' geom <- example_surface_geometry()
+#' panel <- render_surface_rgba(geom, c(-2, 0, 1, 3), camera = "dorsal",
+#'                              width = 120, height = 100, antialias = 1)
+#' dim(panel$rgba)
+#' surface_panels(panel)
 #' @export
 render_surface_rgba <- function(geometry,
                                 vertex_values,
@@ -165,7 +176,7 @@ render_surface_rgba <- function(geometry,
   if (is.null(limits)) {
     finite <- vertex_values[is.finite(vertex_values)]
     limits <- if (length(finite)) range(finite) else c(-1, 1)
-    if (limits[1] == limits[2]) limits <- limits + c(-1, 1) * 1e-8
+    limits <- .ns_widen_limits(limits)
   }
   if (!is.numeric(limits) || length(limits) != 2L ||
       any(!is.finite(limits)) || limits[1] >= limits[2]) {
@@ -201,6 +212,32 @@ render_surface_rgba <- function(geometry,
   out$provenance[c("anatomy_style", "anatomy_midpoint", "anatomy_invert")] <-
     list(anatomy_style, anatomy_midpoint, anatomy_invert)
   out
+}
+
+# Open a zero-width range so a constant maps to the middle of the scale. The
+# pad is relative: a fixed one vanishes in rounding for large values.
+.ns_widen_limits <- function(limits) {
+  if (limits[1L] != limits[2L]) return(limits)
+  limits + c(-1, 1) * 1e-6 * max(abs(limits[1L]), 1)
+}
+
+# "lh" or "rh" for a hemisphere label, or NULL when the label names neither.
+.ns_hemi_side <- function(hemi) {
+  key <- tolower(trimws(hemi))
+  if (key %in% c("l", "lh", "left")) return("lh")
+  if (key %in% c("r", "rh", "right")) return("rh")
+  NULL
+}
+
+# Lateral and medial views need to know the side. Guessing it would show the
+# opposite wall of the hemisphere under the requested view's name.
+.ns_check_camera_hemi <- function(camera, hemi) {
+  if (camera %in% c("lateral", "medial") && is.null(.ns_hemi_side(hemi))) {
+    stop("the '", camera, "' view needs a left (\"lh\") or right (\"rh\") ",
+         "hemisphere, but the geometry's hemisphere is '", hemi, "'.",
+         call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 # Rasterize a prepared mesh (1-based faces, per-vertex values, anatomy in
@@ -240,10 +277,9 @@ render_surface_rgba <- function(geometry,
   palette_rgba <- .ns_overlay_lut(palette, limits, threshold, tail, 256L)
   if (!is.null(magnitude_opacity)) {
     lut_values <- seq(limits[1], limits[2], length.out = nrow(palette_rgba))
-    mask <- switch(tail, positive = c(0, threshold), negative = c(-threshold, 0),
-                   c(-threshold, threshold))
     palette_rgba[, 4L] <- palette_rgba[, 4L] *
-      .ns_magnitude_alpha(lut_values, magnitude_opacity, limits, mask)
+      .ns_magnitude_alpha(lut_values, magnitude_opacity, limits,
+                          .ns_tail_mask(threshold, tail))
   }
   light <- .ns_resolve_lighting(lighting)
   view_normals <- if (is.null(light)) NULL else
@@ -318,6 +354,7 @@ render_surface_rgba <- function(geometry,
     palette = palette,
     overlay_alpha = overlay_alpha,
     alpha_ramp = alpha_ramp,
+    magnitude_opacity = magnitude_opacity,
     medial_wall = medial_wall,
     anatomy_range = anatomy_range,
     lighting = !is.null(light),
@@ -343,53 +380,17 @@ render_surface_rgba <- function(geometry,
   cortex_coverage & adjacent_wall
 }
 
-.ns_outer_contour_mask <- function(coverage) {
-  nr <- nrow(coverage)
-  nc <- ncol(coverage)
-  exterior <- matrix(FALSE, nr, nc)
-  queue_r <- integer(nr * nc)
-  queue_c <- integer(nr * nc)
-  head <- 1L
-  tail <- 0L
-  enqueue <- function(r, c) {
-    if (r < 1L || r > nr || c < 1L || c > nc || coverage[r, c] ||
-        exterior[r, c]) return(invisible(NULL))
-    tail <<- tail + 1L
-    queue_r[[tail]] <<- r
-    queue_c[[tail]] <<- c
-    exterior[r, c] <<- TRUE
-    invisible(NULL)
-  }
-  for (c in seq_len(nc)) {
-    enqueue(1L, c)
-    enqueue(nr, c)
-  }
-  for (r in seq_len(nr)) {
-    enqueue(r, 1L)
-    enqueue(r, nc)
-  }
-  while (head <= tail) {
-    r <- queue_r[[head]]
-    c <- queue_c[[head]]
-    head <- head + 1L
-    enqueue(r - 1L, c)
-    enqueue(r + 1L, c)
-    enqueue(r, c - 1L)
-    enqueue(r, c + 1L)
-  }
-  neighbor_exterior <- matrix(FALSE, nr, nc)
-  neighbor_exterior[-1L, ] <- neighbor_exterior[-1L, ] | exterior[-nr, ]
-  neighbor_exterior[-nr, ] <- neighbor_exterior[-nr, ] | exterior[-1L, ]
-  neighbor_exterior[, -1L] <- neighbor_exterior[, -1L] | exterior[, -nc]
-  neighbor_exterior[, -nc] <- neighbor_exterior[, -nc] | exterior[, -1L]
-  coverage & neighbor_exterior
-}
-
 #' Write a deterministic surface raster to PNG
 #'
 #' @param x A `surface_rgba` object.
 #' @param file Output PNG path.
 #' @return The normalized path, invisibly.
+#' @examples
+#' geom <- example_surface_geometry()
+#' panel <- render_surface_rgba(geom, 1:4, camera = "dorsal",
+#'                              width = 60, height = 50, antialias = 1)
+#' file <- write_surface_rgba(panel, tempfile(fileext = ".png"))
+#' unlink(file)
 #' @export
 write_surface_rgba <- function(x, file) {
   if (!inherits(x, "surface_rgba")) {
@@ -415,6 +416,10 @@ write_surface_rgba <- function(x, file) {
 #' @param threshold Positive threshold magnitude.
 #' @param tail Two-sided, positive, or negative levels.
 #' @return A data frame with two rows per threshold segment.
+#' @examples
+#' geom <- example_surface_geometry()
+#' surface_threshold_segments(coords(geom), faces(geom), c(0, 1, 2, 3),
+#'                            threshold = 1.5, tail = "positive")
 #' @export
 surface_threshold_segments <- function(vertices, faces, values, threshold,
                                        tail = c("two_sided", "positive",
@@ -584,7 +589,10 @@ surface_palette <- function(type = c("two_sided", "positive", "negative"),
   r <- if (!is.null(irange) && all(is.finite(irange))) irange else
     if (length(values)) range(values[is.finite(values)]) else c(0, 1)
   if (length(r) == 2L && r[1] < 0 && r[2] > 0) {
-    surface_palette("two_sided")
+    # Viewers spread a palette evenly over the range, so an uneven range needs
+    # the palette resampled to keep its middle at zero.
+    if (r[1] == -r[2]) surface_palette("two_sided") else
+      surface_palette("two_sided", limits = r)
   } else if (length(r) == 2L && r[2] <= 0) {
     surface_palette("negative")
   } else {
@@ -613,7 +621,15 @@ surface_palette <- function(type = c("two_sided", "positive", "negative"),
     rgb / 255
   }
   if (threshold <= 0 && tail == "two_sided") {
-    t <- (v - limits[1]) / diff(limits)
+    t <- if (identical(as.character(palette), .ns_default_palette("two_sided"))) {
+      # The default palette's halves mean negative and positive, so its middle
+      # belongs at zero whatever the limits; each half spans its own side.
+      span <- function(from, to) (v - from) / max(to - from, 1e-12)
+      ifelse(v < 0, 0.5 * span(limits[1], min(limits[2], 0)),
+             0.5 + 0.5 * span(max(limits[1], 0), limits[2]))
+    } else {
+      (v - limits[1]) / diff(limits)
+    }
     out <- ramp(palette, t)
   } else if (tail == "two_sided") {
     half <- length(palette) %/% 2L
@@ -693,7 +709,8 @@ surface_palette <- function(type = c("two_sided", "positive", "negative"),
 # `vertices %*% basis` gives (x, y, depth) with larger depth nearer. Every
 # view is a proper rotation (determinant +1): no view is a mirror image.
 .ns_camera_basis <- function(camera, hemi, presentation_obliquity = 0) {
-  left <- hemi %in% c("lh", "left", "L")
+  .ns_check_camera_hemi(camera, hemi)
+  left <- identical(.ns_hemi_side(hemi), "lh")
   toward <- switch(camera,
     lateral = if (left) c(-1, 0, 0) else c(1, 0, 0),
     medial = if (left) c(1, 0, 0) else c(-1, 0, 0),
@@ -798,6 +815,9 @@ surface_palette <- function(type = c("two_sided", "positive", "negative"),
 #' @param invert Reverse dark/light polarity. Select this from the source
 #'   metric's sign convention; signs differ between curvature producers.
 #' @return A numeric vector in \[-0.5, 0.5\]. Constant metrics remain neutral.
+#' @examples
+#' normalize_surface_anatomy(c(-2, -1, 0, 1, 2))
+#' normalize_surface_anatomy(c(-2, -1, 0, 1, 2), "binary", midpoint = 0)
 #' @export
 normalize_surface_anatomy <- function(metric,
                                       style = c("continuous", "binary", "soft"),
@@ -832,6 +852,9 @@ normalize_surface_anatomy <- function(metric,
 #' Saturated signed surface overlay colors
 #' @param signed Include the negative blue/cyan ramp as well as red/yellow.
 #' @return Hexadecimal color anchors, ordered from low to high values.
+#' @examples
+#' range(match(c("#00FFFF", "#FFFF00"), surface_heat_colors()))
+#' length(surface_heat_colors(signed = FALSE))
 #' @export
 surface_heat_colors <- function(signed = TRUE) {
   if (!is.logical(signed) || length(signed) != 1L || is.na(signed)) {
@@ -851,6 +874,8 @@ surface_heat_colors <- function(signed = TRUE) {
 #' @param iterations Number of adjacency averaging steps, including the vertex
 #'   itself. Zero returns [curvature()] unchanged. This is not an FWHM in mm.
 #' @return Numeric anatomical metric with one value per vertex.
+#' @examples
+#' anatomical_curvature(example_surface_geometry(), iterations = 1)
 #' @export
 anatomical_curvature <- function(geometry, iterations = 5L) {
   if (!is.numeric(iterations) || length(iterations) != 1L ||
@@ -920,6 +945,12 @@ anatomical_curvature <- function(geometry, iterations = 5L) {
        visible = visible, boundary = "linear-membership>=0.5",
        provenance = .scene_record(reference$provenance %||% list(),
                                   "reference provenance"))
+}
+
+# The hidden band of values as c(lower, upper).
+.ns_tail_mask <- function(threshold, tail) {
+  switch(tail, positive = c(0, threshold), negative = c(-threshold, 0),
+         c(-threshold, threshold))
 }
 
 # Opacity multipliers for `values` under a validated magnitude-opacity spec:

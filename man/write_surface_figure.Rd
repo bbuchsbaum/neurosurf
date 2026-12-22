@@ -20,6 +20,14 @@ The normalized path, invisibly.
 Draws a \code{\link[=surface_figure]{surface_figure()}} on a PNG device sized to its panels. Uses the
 \code{ragg} device when available, otherwise \code{\link[grDevices:png]{grDevices::png()}}.
 }
+\examples{
+geom <- example_surface_geometry()
+fig <- surface_figure(lh = geom, values = c(-2, -1, 1, 2),
+                      views = "lateral", panel_width = 120,
+                      panel_height = 90, antialias = 1)
+file <- write_surface_figure(fig, tempfile(fileext = ".png"))
+unlink(file)
+}
 \seealso{
 \code{\link[=surface_figure]{surface_figure()}}, \code{\link[=write_surface_rgba]{write_surface_rgba()}} for single panels.
 }

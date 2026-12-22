@@ -2,15 +2,16 @@
 % Please edit documentation in R/example_helpers.R
 \name{example_surface_geometry}
 \alias{example_surface_geometry}
-\title{Internal helper: tiny example SurfaceGeometry}
+\title{A tiny example surface}
 \usage{
 example_surface_geometry()
 }
 \value{
-A \code{SurfaceGeometry} tetrahedron useful for examples/tests.
+A \code{SurfaceGeometry} object.
 }
 \description{
-Internal helper: tiny example SurfaceGeometry
+A four-vertex left-hemisphere tetrahedron, small enough for examples and
+tests. See \code{\link{load_fsaverage_std8}} for a cortical surface.
 }
 \examples{
 geom <- example_surface_geometry()

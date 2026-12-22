@@ -35,6 +35,10 @@
 #' @param ... Named overrides of the arguments above, convenient when
 #'   passing a list.
 #' @return A `surface_parcel_style` list.
+#' @examples
+#' style <- surface_parcel_style(fill_line = list(col = "darken", alpha = 0.4),
+#'                               parcel_line = list(alpha = 0))
+#' style$fill_line$alpha
 #' @export
 surface_parcel_style <- function(gyrus = 0.89,
                                  sulcus = 0.68,
@@ -127,6 +131,10 @@ surface_parcel_style <- function(gyrus = 0.89,
 #' @param inflated Inflated `SurfaceGeometry` with the same vertices and faces.
 #' @param iterations Laplacian smoothing iterations applied to the result.
 #' @return A numeric vector with one value per vertex.
+#' @examples
+#' inflated <- load_fsaverage_std8("inflated")$lh
+#' white <- load_fsaverage_std8("white")$lh
+#' summary(surface_sulcal_proxy(white, inflated))
 #' @export
 surface_sulcal_proxy <- function(white, inflated, iterations = 4L) {
   if (!inherits(white, "SurfaceGeometry") ||
@@ -179,6 +187,15 @@ surface_sulcal_proxy <- function(white, inflated, iterations = 4L) {
 #'   is retained in membership mode, except that fractional smoothing counts
 #'   are rejected rather than truncated.
 #' @return A `surface_parcel_prep` object.
+#' @seealso [render_surface_parcels()]
+#' @examples
+#' geom <- load_fsaverage_std8("inflated")$lh
+#' # Four parcels along the anterior-posterior axis
+#' labels <- as.integer(cut(coords(geom)[, 2], 4))
+#' parcels <- prepare_surface_parcels(geom, labels)
+#' image <- render_surface_parcels(parcels, values = c(-1, 0, NA, 1),
+#'                                 width = 120, height = 80, antialias = 2)
+#' table(image$labels)
 #' @export
 prepare_surface_parcels <- function(geometry, labels, anatomy_metric = NULL,
                                     cortex_mask = NULL, boundary_smooth = 3L,
@@ -295,6 +312,16 @@ prepare_surface_parcels <- function(geometry, labels, anatomy_metric = NULL,
 #'   straight alpha; transparent where the surface is absent), `labels` (the
 #'   parcel label at each output pixel centre; `NA` off-surface), `camera`,
 #'   and `provenance`.
+#' @seealso [prepare_surface_parcels()], [surface_parcel_style()]
+#' @examples
+#' geom <- load_fsaverage_std8("inflated")$lh
+#' parcels <- prepare_surface_parcels(
+#'   geom, as.integer(cut(coords(geom)[, 2], 4))
+#' )
+#' # NA leaves a parcel unfilled
+#' image <- render_surface_parcels(parcels, values = c(-1, 0, NA, 1),
+#'                                 width = 120, height = 80, antialias = 2)
+#' plot(as.raster(array(as.integer(image$rgba) / 255, dim(image$rgba))))
 #' @export
 render_surface_parcels <- function(x,
                                    values = NULL,
@@ -419,25 +446,19 @@ render_surface_parcels <- function(x,
   alpha <- matrix(0, sh, sw)
   alpha[cov] <- 1
 
-  # Edge classes at supersampled resolution.
+  # Edge classes at supersampled resolution: 1 silhouette, 2 around a filled
+  # parcel, 3 cortex against medial wall, 4 between unfilled parcels.
   li <- matrix(-1L, sh, sw)
   li[cov] <- lab
   fi_mask <- matrix(FALSE, sh, sw)
   fi_mask[cov] <- filled
-  right <- .ns_shift(li, 0L, 1L, -1L)
-  down <- .ns_shift(li, 1L, 0L, -1L)
-  edge_any <- li != right | li != down
-  touches <- function(value) li == value | right == value | down == value
-  off <- touches(-1L)
-  wall <- touches(0L)
-  fill_touch <- fi_mask | .ns_shift(fi_mask, 0L, 1L, FALSE) |
-    .ns_shift(fi_mask, 1L, 0L, FALSE)
-  contour_e <- edge_any & off
-  fill_e <- edge_any & !off & fill_touch
-  wall_e <- edge_any & !off & !fill_touch & wall
-  parcel_e <- edge_any & !off & !fill_touch & !wall
+  edge_class <- cpp_parcel_edge_class(li, fi_mask)
+  contour_e <- edge_class == 1L
+  fill_e <- edge_class == 2L
+  wall_e <- edge_class == 3L
+  parcel_e <- edge_class == 4L
   if (style$rim_fade > 0L) {
-    parcel_e <- parcel_e & !.ns_dilate(contour_e, as.integer(style$rim_fade))
+    parcel_e <- parcel_e & !cpp_dilate_mask(contour_e, as.integer(style$rim_fade))
   }
 
   light_fade <- NULL
@@ -447,7 +468,7 @@ render_surface_parcels <- function(x,
   }
   paint <- function(mask, spec, inside_only = TRUE, fade = NULL) {
     if (spec$alpha <= 0 || !any(mask)) return(invisible())
-    m <- .ns_dilate(mask, spec$radius)
+    m <- cpp_dilate_mask(mask, spec$radius)
     if (inside_only) m <- m & alpha > 0
     col <- grDevices::col2rgb(spec$col)[, 1] / 255
     a <- if (is.null(fade)) spec$alpha else spec$alpha * fade[m]
@@ -471,7 +492,7 @@ render_surface_parcels <- function(x,
   paint(wall_e, style$medial_line)
   if (identical(style$fill_line$col, "darken")) {
     if (style$fill_line$alpha > 0 && any(fill_e)) {
-      m <- .ns_dilate(fill_e, style$fill_line$radius) & fi_mask
+      m <- cpp_dilate_mask(fill_e, style$fill_line$radius) & fi_mask
       for (ch in 1:3) {
         p <- planes[[ch]]
         p[m] <- p[m] * (1 - style$fill_line$alpha)
@@ -484,11 +505,11 @@ render_surface_parcels <- function(x,
   paint(contour_e, style$contour, inside_only = FALSE)
 
   # Box-filter downsample with premultiplied alpha, returned as straight alpha.
-  a_out <- .ns_box_down(alpha, ss)
+  a_out <- cpp_box_downsample(alpha, ss)
   rgba <- array(as.raw(0L), c(height, width, 4L))
   denom <- pmax(a_out, 1e-12)
   for (ch in 1:3) {
-    prem <- .ns_box_down(planes[[ch]] * alpha, ss) / denom
+    prem <- cpp_box_downsample(planes[[ch]] * alpha, ss) / denom
     rgba[, , ch] <- as.raw(round(255 * pmin(1, pmax(0, prem))))
   }
   rgba[, , 4] <- as.raw(round(255 * pmin(1, a_out)))
@@ -538,10 +559,11 @@ render_surface_parcels <- function(x,
       }
       keys <- as.character(ids)
     }
+    keys <- .ns_parcel_keys(keys, "colors")
     keep <- !is.na(colors)
     if (!any(keep)) return(empty)
     return(list(
-      labels = as.integer(keys[keep]),
+      labels = keys[keep],
       rgb = t(grDevices::col2rgb(colors[keep]) / 255),
       limits = limits
     ))
@@ -556,6 +578,7 @@ render_surface_parcels <- function(x,
     }
     keys <- as.character(ids)
   }
+  keys <- .ns_parcel_keys(keys, "values")
   keep <- is.finite(values)
   if (is.null(limits)) {
     m <- if (any(keep)) max(abs(values[keep])) else 1
@@ -572,7 +595,18 @@ render_surface_parcels <- function(x,
   }
   ramp <- grDevices::colorRamp(palette, space = "Lab")
   t01 <- pmin(1, pmax(0, (values[keep] - limits[1]) / diff(limits)))
-  list(labels = as.integer(keys[keep]), rgb = ramp(t01) / 255, limits = limits)
+  list(labels = keys[keep], rgb = ramp(t01) / 255, limits = limits)
+}
+
+# Parcel labels from the names of `values` or `colors`.
+.ns_parcel_keys <- function(keys, what) {
+  out <- suppressWarnings(as.numeric(keys))
+  bad <- !is.finite(out) | out != round(out)
+  if (any(bad)) {
+    stop("names of '", what, "' must be integer parcel labels, not '",
+         keys[bad][1L], "'.", call. = FALSE)
+  }
+  as.integer(out)
 }
 
 .ns_outward_normals <- function(vertices, faces) {
@@ -610,43 +644,4 @@ render_surface_parcels <- function(x,
     x <- (1 - lambda) * x + lambda * as.numeric(op %*% x)
   }
   x
-}
-
-.ns_shift <- function(m, dy, dx, fill) {
-  h <- nrow(m)
-  w <- ncol(m)
-  out <- matrix(fill, h, w)
-  ys <- max(1L, 1L + dy):min(h, h + dy)
-  xs <- max(1L, 1L + dx):min(w, w + dx)
-  if (length(ys) && length(xs) && min(ys) <= max(ys) && min(xs) <= max(xs)) {
-    out[ys, xs] <- m[ys - dy, xs - dx]
-  }
-  out
-}
-
-.ns_dilate <- function(mask, radius) {
-  if (radius <= 0L) return(mask)
-  out <- mask
-  for (dy in -radius:radius) {
-    for (dx in -radius:radius) {
-      if (dy * dy + dx * dx <= radius * radius + 0.5) {
-        out <- out | .ns_shift(mask, dy, dx, FALSE)
-      }
-    }
-  }
-  out
-}
-
-.ns_box_down <- function(m, ss) {
-  if (ss == 1L) return(m)
-  h <- nrow(m) %/% ss
-  w <- ncol(m) %/% ss
-  out <- matrix(0, h, w)
-  for (a in seq_len(ss)) {
-    for (b in seq_len(ss)) {
-      out <- out + m[seq(a, by = ss, length.out = h),
-                     seq(b, by = ss, length.out = w)]
-    }
-  }
-  out / (ss * ss)
 }

@@ -72,6 +72,42 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_parcel_edge_class
+Rcpp::IntegerMatrix cpp_parcel_edge_class(const IntegerMatrix& labels, const LogicalMatrix& filled);
+RcppExport SEXP _neurosurf_cpp_parcel_edge_class(SEXP labelsSEXP, SEXP filledSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type labels(labelsSEXP);
+    Rcpp::traits::input_parameter< const LogicalMatrix& >::type filled(filledSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_parcel_edge_class(labels, filled));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_dilate_mask
+Rcpp::LogicalMatrix cpp_dilate_mask(const LogicalMatrix& mask, int radius);
+RcppExport SEXP _neurosurf_cpp_dilate_mask(SEXP maskSEXP, SEXP radiusSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const LogicalMatrix& >::type mask(maskSEXP);
+    Rcpp::traits::input_parameter< int >::type radius(radiusSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_dilate_mask(mask, radius));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_box_downsample
+Rcpp::NumericMatrix cpp_box_downsample(const NumericMatrix& m, int ss);
+RcppExport SEXP _neurosurf_cpp_box_downsample(SEXP mSEXP, SEXP ssSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const NumericMatrix& >::type m(mSEXP);
+    Rcpp::traits::input_parameter< int >::type ss(ssSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_box_downsample(m, ss));
+    return rcpp_result_gen;
+END_RCPP
+}
 // compute_hull_world_cpp
 NumericMatrix compute_hull_world_cpp(NumericVector vol, IntegerVector dims, NumericMatrix grid2world, double thresh, int n_points, LogicalVector mask);
 RcppExport SEXP _neurosurf_compute_hull_world_cpp(SEXP volSEXP, SEXP dimsSEXP, SEXP grid2worldSEXP, SEXP threshSEXP, SEXP n_pointsSEXP, SEXP maskSEXP) {
@@ -135,6 +171,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_neurosurf_cpp_butterfly_subdivide", (DL_FUNC) &_neurosurf_cpp_butterfly_subdivide, 3},
     {"_neurosurf_cpp_rasterize_surface_scalar", (DL_FUNC) &_neurosurf_cpp_rasterize_surface_scalar, 24},
     {"_neurosurf_cpp_rasterize_surface_gbuffer", (DL_FUNC) &_neurosurf_cpp_rasterize_surface_gbuffer, 4},
+    {"_neurosurf_cpp_parcel_edge_class", (DL_FUNC) &_neurosurf_cpp_parcel_edge_class, 2},
+    {"_neurosurf_cpp_dilate_mask", (DL_FUNC) &_neurosurf_cpp_dilate_mask, 2},
+    {"_neurosurf_cpp_box_downsample", (DL_FUNC) &_neurosurf_cpp_box_downsample, 2},
     {"_neurosurf_compute_hull_world_cpp", (DL_FUNC) &_neurosurf_compute_hull_world_cpp, 6},
     {"_neurosurf_estimate_sdf_rigid_cpp", (DL_FUNC) &_neurosurf_estimate_sdf_rigid_cpp, 7},
     {"_neurosurf_find_roi_boundaries_cpp", (DL_FUNC) &_neurosurf_find_roi_boundaries_cpp, 2},

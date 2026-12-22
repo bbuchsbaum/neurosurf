@@ -100,11 +100,13 @@ This is a convenience wrapper around \code{\link{surface_plot}},
 It is intended for quick inspection and simple publication-style plots.
 }
 \examples{
-\donttest{
 geom <- example_surface_geometry()
+# The same plot in steps; print it or use plot() to draw it
+p <- add_surface_layer(surface_plot(geom), data = 1:4, cmap = "viridis")
+p$layers[[1]]$color_range
+# Rendering needs an OpenGL window
 if (interactive()) {
-  show_surface_plot(geom, data = rnorm(nrow(coords(geom))))
-}
+  show_surface_plot(geom, data = 1:4)
 }
 
 }

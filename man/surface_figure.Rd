@@ -35,7 +35,7 @@ surface_figure(
 }
 \arguments{
 \item{lh, rh}{\link{SurfaceGeometry} objects for the hemispheres to draw. Supply
-at least one.}
+at least one. Each must declare the matching hemisphere.}
 
 \item{values}{Vertex values. With both hemispheres, a named list with
 elements \code{lh}/\code{rh} (or \code{left}/\code{right}); with one hemisphere, a numeric

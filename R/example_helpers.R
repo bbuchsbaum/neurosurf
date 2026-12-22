@@ -1,7 +1,10 @@
-#' Internal helper: tiny example SurfaceGeometry
+#' A tiny example surface
+#'
+#' A four-vertex left-hemisphere tetrahedron, small enough for examples and
+#' tests. See \code{\link{load_fsaverage_std8}} for a cortical surface.
 #'
 #' @keywords internal
-#' @return A \code{SurfaceGeometry} tetrahedron useful for examples/tests.
+#' @return A \code{SurfaceGeometry} object.
 #'
 #' @examples
 #' geom <- example_surface_geometry()
