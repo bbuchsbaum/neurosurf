@@ -4,7 +4,11 @@
 #'   greys when a \code{SurfaceGeometry} is shown without data.
 #' @param irange Optional. Intensity range for data visualization.
 #' @param thresh Optional. Threshold range for data visualization.
-#' @param vertexColors Optional. Vector of colors for each vertex.
+#' @param vertexColors Optional explicit colours, shown in place of the data
+#'   colouring: one colour, or one per vertex of the geometry (for a
+#'   \code{NeuroSurface} defined on a subset of vertices, also one per data
+#'   value). \code{NA} leaves the anatomy showing. See
+#'   \code{\link{updateVertexColors}} for how they combine with later updates.
 #' @param alpha Opacity of the surface (0 to 1).
 #' @param curvature Optional numeric vector of curvature values for each vertex.
 #'   If not supplied for a \code{SurfaceGeometry} object, it is computed via
@@ -31,6 +35,9 @@
 #'   Unknown elements are ignored with a warning. \code{showControls} and
 #'   \code{controlType} are deprecated; report widgets do not load Tweakpane.
 #'
+#' @details An argument that the method for \code{x} does not use is an error,
+#'   so a misspelled option cannot be silently dropped.
+#'
 #' @import htmlwidgets
 #' @importFrom grDevices col2rgb rgb rainbow colorRampPalette
 #'
@@ -47,11 +54,12 @@ setMethod("surfwidget", signature(x = "SurfaceGeometry"),
            irange = NULL, thresh = c(0,0), vertexColors = NULL, alpha = 1,
            curvature = NULL, colorbar = TRUE, colorbar_label = NULL,
            layers = NULL, config = list(), ...) {
+    .surfwidget_check_dots(...)
 
     curv_vals <- curvature
     if (is.null(curv_vals)) {
-    curv_vals <- curvature(x)
-  }
+      curv_vals <- curvature(x)
+    }
 
     # Without data, show the curvature itself as grey anatomy.
     if (is.null(data)) {
@@ -67,7 +75,7 @@ setMethod("surfwidget", signature(x = "SurfaceGeometry"),
                thresh = thresh, vertexColors = vertexColors, alpha = alpha,
                curvature = curv_vals, colorbar = colorbar,
                colorbar_label = colorbar_label, layers = layers,
-               config = config, ...)
+               config = config)
   }
 )
 
@@ -79,6 +87,7 @@ setMethod("surfwidget", signature(x = "NeuroSurface"),
            alpha = 1, curvature = NULL, colorbar = TRUE,
            colorbar_label = NULL, layers = NULL,
            config = list(), ...) {
+    .surfwidget_check_dots(...)
 
     if (is.null(irange)) {
       irange <- .scene_limits(NULL, list(x@data), "data")
@@ -95,7 +104,7 @@ setMethod("surfwidget", signature(x = "NeuroSurface"),
                vertexColors = vertexColors, alpha = alpha, curvature = curv_vals,
                colorbar = colorbar, colorbar_label = colorbar_label,
                layers = layers,
-               config = config, ...)
+               config = config)
   }
 )
 
@@ -106,6 +115,7 @@ setMethod("surfwidget", signature(x = "ColorMappedNeuroSurface"),
            alpha = 1, curvature = NULL, colorbar = TRUE,
            colorbar_label = NULL, layers = NULL,
            config = list(), ...) {
+    .surfwidget_check_dots(...)
 
     if (is.null(thresh)) {
       thresh <- x@thresh
@@ -163,8 +173,14 @@ setMethod("surfwidget", signature(x = "ColorMappedNeuroSurface"),
     )
     scene_args[[hemi]] <- geom
     scene <- do.call(surface_scene, scene_args)
-    surfwidget(scene, width = width, height = height,
-               config = config, ...)
+    widget <- surfwidget(scene, width = width, height = height,
+                         config = config)
+    if (is.null(vertexColors)) return(widget)
+    n <- nrow(coords(geom))
+    if (length(vertexColors) == length(x@indices) && length(vertexColors) != n) {
+      vertexColors <- replace(rep(NA_character_, n), x@indices, vertexColors)
+    }
+    updateVertexColors(widget, vertexColors)
   }
 )
 
@@ -176,22 +192,17 @@ setMethod("surfwidget", signature(x = "VertexColoredNeuroSurface"),
            layers = NULL,
            config = list(), ...) {
 
-    curv_vals <- curvature
-    if (is.null(curv_vals)) {
-      curv_vals <- curvature(x@geometry)
-    }
-
-    geom <- resolve_surface_geometry(x@geometry)
-    numeric_colors <- if (is.numeric(x@colors)) x@colors else seq_along(x@colors)
-    cmap <- if (is.character(x@colors)) x@colors else "viridis"
+    .surfwidget_check_dots(...)
+    # The colours are explicit, so the values only identify the vertices.
+    ids <- as.numeric(seq_along(x@colors))
     mapped <- ColorMappedNeuroSurface(
-      geom, x@indices, numeric_colors, cmap,
-      range(numeric_colors, finite = TRUE), c(0, 0)
+      x@geometry, x@indices, ids, c("#808080", "#808080"), .ns_widen_limits(range(ids)),
+      c(0, 0)
     )
     surfwidget(mapped, width = width, height = height, alpha = alpha,
-               curvature = curv_vals, colorbar = colorbar,
-               colorbar_label = colorbar_label, layers = layers,
-               config = config, ...)
+               vertexColors = x@colors, curvature = curvature,
+               colorbar = colorbar, colorbar_label = colorbar_label,
+               layers = layers, config = config)
   }
 )
 
@@ -199,6 +210,7 @@ setMethod("surfwidget", signature(x = "VertexColoredNeuroSurface"),
 #' @export
 setMethod("surfwidget", signature(x = "SurfaceScene"),
   function(x, width = NULL, height = NULL, config = list(), ...) {
+    .surfwidget_check_dots(...)
     config <- process_config(config)
     mount_options <- list(
       lazy = TRUE,
@@ -234,89 +246,15 @@ setMethod("plot_js", signature(x = "SurfaceGeometry"),
   }
 )
 
-# Helper function to prepare surface data
+# Reject arguments no method consumes, naming them.
 #' @noRd
-prepare_surface_data <- function(x, thresh, vertexColors, alpha, config,
-                                 curvature = NULL,
-                                 colorbar = TRUE,
-                                 colorbar_label = NULL,
-                                 layers = NULL) {
-  geom <- resolve_surface_geometry(x@geometry)
-
-  surface_data <- list(
-    vertices = as.vector(geom@mesh$vb[1:3,]),
-    faces = as.vector(geom@mesh$it - 1),
-    hemi = geom@hemi,
-    data = x@data,
-    indices = x@indices - 1,
-    thresh = thresh,
-    alpha = alpha
-  )
-
-  if (inherits(x, "ColorMappedNeuroSurface")) {
-    surface_data$cmap <- x@cmap
-    surface_data$irange <- x@irange
-  }
-
-  curv_vals <- curvature
-  if (is.null(curv_vals)) {
-    curv_vals <- curvature(geom)
-  }
-  surface_data$curv <- curv_vals
-
-  if (!is.null(vertexColors)) {
-    # JS expects a numeric vector; if we got colors, convert or drop safely
-    if (is.numeric(vertexColors)) {
-      surface_data$vertexColors <- vertexColors
-    } else if (is.character(vertexColors)) {
-      vc_hex <- sapply(vertexColors, color_to_hex)
-      # pack as integer RGB (0-255) to satisfy JS numeric check
-      rgb_mat <- grDevices::col2rgb(vc_hex)
-      surface_data$vertexColors <- as.numeric(rgb_mat[1, ] * 65536 +
-                                              rgb_mat[2, ] * 256 +
-                                              rgb_mat[3, ])
-    } else {
-      warning("vertexColors must be numeric or character; ignoring provided vertexColors")
-    }
-  }
-
-  surface_data$config <- process_config(config)
-
-  # Colorbar metadata for the JS widget
-  surface_data$colorbar <- list(
-    show = isTRUE(colorbar),
-    label = colorbar_label
-  )
-
-  if (!is.null(layers)) {
-    # Keep structure lightweight for JS
-    surface_data$layers <- lapply(layers, function(layer) {
-      # allow both snake_case and camelCase for incoming lists
-      lc <- function(name) if (!is.null(layer[[name]])) layer[[name]] else NULL
-      list(
-        id = layer$label %||% NULL,
-        data = layer$data,
-        cmap = layer$cmap,
-        color_range = layer$color_range,
-        thresh = layer$thresh %||% layer$threshold,
-        alpha = layer$alpha %||% 1,
-        visible = isTRUE(layer$visible) || is.null(layer$visible),
-        as_outline = isTRUE(layer$as_outline),
-        blendMode = layer$blendMode,
-        # Outline-specific
-        outline_col = lc("outline_col"),
-        outline_width = lc("outline_width"),
-        outline_halo = lc("outline_halo"),
-        outline_halo_col = lc("outline_halo_col"),
-        outline_halo_width = lc("outline_halo_width"),
-        outline_offset = lc("outline_offset"),
-        outline_rois = lc("outline_rois"),
-        indices = layer$indices
-      )
-    })
-  }
-
-  surface_data
+.surfwidget_check_dots <- function(...) {
+  if (!...length()) return(invisible(NULL))
+  given <- ...names()
+  if (is.null(given)) given <- rep("", ...length())
+  given[is.na(given) | !nzchar(given)] <- "<unnamed>"
+  stop("unused argument(s) in surfwidget(): ", paste(given, collapse = ", "),
+       call. = FALSE)
 }
 
 # Helper function to create the widget
@@ -496,11 +434,33 @@ show_surface_widget <- function(x, data = NULL, ...) {
 #' @param quoted Is \code{expr} a quoted expression (with \code{quote()})? This
 #'   is useful if you want to save an expression in a variable.
 #'
+#' @details The \code{update*} functions return a modified widget: call them
+#'   before the widget is displayed, or inside \code{renderSurfwidget()}. They
+#'   act on the displayed map of every hemisphere, and the colour key follows.
+#'   \code{updateSurfwidgetConfig()} instead changes a widget already on the
+#'   page of a running Shiny application.
+#'
+#'   Explicit vertex colours stand in for the displayed map and hide its
+#'   colour key, since they have no scale. The last instruction wins:
+#'   \code{updateColorMap()}, \code{updateIRange()} and
+#'   \code{updateThreshold()} return to colouring by data, as does
+#'   \code{updateVertexColors(widget, NULL)}. \code{updateAlpha()} applies to
+#'   whichever is shown. In a scene with several maps, the colours show only
+#'   while the map they replaced is selected.
+#'
 #' @return For \code{surfwidgetOutput}, a Shiny UI element for displaying the widget.
 #'   For \code{renderSurfwidget}, a server-side render function.
-#'   For \code{updateSurfwidgetConfig}, \code{updateIRange}, \code{updateThreshold},
+#'   For \code{updateColorMap}, \code{updateIRange}, \code{updateThreshold},
 #'   \code{updateVertexColors}, \code{updateAlpha}, \code{updateZoom}, and
-#'   \code{updateRotationSpeed}, the modified widget object (invisibly).
+#'   \code{updateRotationSpeed}, the modified widget. For
+#'   \code{updateSurfwidgetConfig}, \code{NULL}, invisibly.
+#' @examples
+#' geom <- example_surface_geometry()
+#' widget <- surfwidget(geom, data = c(-2, -1, 1, 2))
+#' widget <- updateThreshold(widget, -1.5, 1.5)
+#' widget <- updateColorMap(widget, c("blue", "white", "red"))
+#' # Explicit colours; NA leaves the anatomy showing
+#' coloured <- updateVertexColors(widget, c("red", "blue", NA, "gold"))
 #' @rdname surfwidget-shiny
 #'
 #' @export
@@ -516,24 +476,147 @@ renderSurfwidget <- function(expr, env = parent.frame(), quoted = FALSE) {
 }
 
 invoke_widget_method <- function(widget, method, ...) {
-  widget$x$calls <- c(widget$x$calls, list(list(method = method, args = list(...))))
+  if (!inherits(widget, "surfwidget")) {
+    stop("'widget' must come from surfwidget().", call. = FALSE)
+  }
+  widget$x$calls <- c(widget$x$calls, list(.surfwidget_call(method, ...)))
   widget
+}
+
+#' @noRd
+.surfwidget_call <- function(method, ...) {
+  list(method = method, args = list(...))
+}
+
+#' @noRd
+.surfwidget_number <- function(x, name, lower = -Inf, upper = Inf) {
+  if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < lower ||
+      x > upper) {
+    stop("'", name, "' must be one finite number",
+         if (is.finite(lower) && is.finite(upper)) {
+           paste0(" between ", lower, " and ", upper)
+         },
+         ".", call. = FALSE)
+  }
+  as.numeric(x)
+}
+
+#' @noRd
+.surfwidget_pair <- function(min, max, strict = FALSE) {
+  min <- .surfwidget_number(min, "min")
+  max <- .surfwidget_number(max, "max")
+  if (min > max || (strict && min == max)) {
+    stop("'min' must ", if (strict) "be less than" else "not exceed", " 'max'.",
+         call. = FALSE)
+  }
+  c(min, max)
+}
+
+# Colours as the hex strings the viewer parses. NA is kept: it marks a vertex
+# without a colour.
+#' @noRd
+.surfwidget_hex <- function(colors, name) {
+  if (all(is.na(colors))) colors <- as.character(colors)
+  if (!is.character(colors) || !length(colors)) {
+    stop("'", name, "' must be a character vector of colours.", call. = FALSE)
+  }
+  out <- rep(NA_character_, length(colors))
+  ok <- !is.na(colors)
+  rgba <- tryCatch(grDevices::col2rgb(colors[ok], alpha = TRUE),
+                   error = function(e) {
+                     stop("'", name, "': ", conditionMessage(e), call. = FALSE)
+                   })
+  opaque <- rgba[4L, ] == 255
+  out[ok] <- grDevices::rgb(rgba[1L, ], rgba[2L, ], rgba[3L, ], rgba[4L, ],
+                            maxColorValue = 255)
+  out[ok][opaque] <- substr(out[ok][opaque], 1L, 7L)
+  out
+}
+
+# Vertex colours keyed by hemisphere. `counts` holds the scene's vertex counts
+# by hemisphere, or NULL when only the browser knows them (Shiny updates).
+#' @noRd
+.surfwidget_vertex_colors <- function(colors, counts = NULL) {
+  if (is.null(colors)) return(NULL)
+  if (is.list(colors)) {
+    if (is.null(names(colors)) || any(!nzchar(names(colors)))) {
+      stop("a list of 'colors' must be named by hemisphere (left, right).",
+           call. = FALSE)
+    }
+    names(colors) <- .scene_mapping_names(colors)
+    if (!is.null(counts) &&
+        (anyDuplicated(names(colors)) ||
+         !setequal(names(colors), names(counts)))) {
+      stop("'colors' must name each hemisphere of the scene: ",
+           paste(names(counts), collapse = ", "), ".", call. = FALSE)
+    }
+    colors <- lapply(colors, .surfwidget_hex, name = "colors")
+    for (id in names(counts)) {
+      if (length(colors[[id]]) == 1L) {
+        colors[[id]] <- rep(colors[[id]], counts[[id]])
+      }
+      if (length(colors[[id]]) != counts[[id]]) {
+        stop("'colors' has ", length(colors[[id]]), " entries for ",
+             counts[[id]], " ", id, " vertices.", call. = FALSE)
+      }
+    }
+    return(lapply(colors, I))
+  }
+  colors <- .surfwidget_hex(colors, "colors")
+  if (is.null(counts)) return(I(colors))
+  total <- sum(counts)
+  if (length(colors) == 1L) colors <- rep(colors, total)
+  if (length(colors) != total) {
+    stop("'colors' has ", length(colors), " entries for ", total,
+         " vertices.", call. = FALSE)
+  }
+  lapply(split(colors, rep(factor(names(counts), names(counts)), counts)), I)
 }
 
 #' Update Surfwidget Configuration
 #'
-#' Update the configuration of an existing surfwidget.
+#' Change a widget that is already displayed in a Shiny application.
 #'
 #' @param session The \code{session} object passed to function given to \code{shinyServer}.
 #' @param id The ID of the surfwidget output.
-#' @param config A list of configuration options to update. See \code{\link{surfwidget}} for details on available options.
-#' @details Sends a custom message of type \code{"neurosurf-surfwidget-config"} to update the widget configuration on the client.
+#' @param config A named list of changes. \code{colorMap}, \code{irange},
+#'   \code{thresh}, \code{alpha}, \code{vertexColors} and \code{zoom} act as
+#'   the matching \code{update*} function does; \code{vertexColors = NULL}
+#'   returns to the data colouring. Other entries are the
+#'   \code{\link{surfwidget}} \code{config} options.
 #'
 #' @rdname surfwidget-shiny
-#' @keywords internal
+#' @export
 updateSurfwidgetConfig <- function(session, id, config) {
-  message <- list(id = id, config = config)
-  session$sendCustomMessage(type = 'neurosurf-surfwidget-config', message)
+  config <- .scene_record(config, "config")
+  build <- list(
+    colorMap = function(v) .surfwidget_call("setColorMap", .scene_color_ramp(.scene_colormap(v))),
+    irange = function(v) {
+      v <- .surfwidget_pair(v[1L], v[2L], strict = TRUE)
+      .surfwidget_call("setIRange", v[1L], v[2L])
+    },
+    thresh = function(v) {
+      v <- .surfwidget_pair(v[1L], v[2L])
+      .surfwidget_call("setThreshold", v[1L], v[2L])
+    },
+    alpha = function(v) {
+      .surfwidget_call("setAlpha", .surfwidget_number(v, "alpha", 0, 1))
+    },
+    vertexColors = function(v) {
+      .surfwidget_call("setVertexColors", .surfwidget_vertex_colors(v))
+    },
+    zoom = function(v) .surfwidget_call("setZoom", .surfwidget_number(v, "zoom"))
+  )
+  # In the caller's order, since the last colouring instruction wins.
+  calls <- lapply(intersect(names(config), names(build)), function(key) {
+    build[[key]](config[[key]])
+  })
+  rest <- process_config(config[setdiff(names(config), names(build))])
+  session$sendCustomMessage(
+    type = "neurosurf-surfwidget-config",
+    list(id = id, config = rest, calls = calls)
+  )
+  invisible(NULL)
 }
 
 
@@ -542,12 +625,15 @@ updateSurfwidgetConfig <- function(session, id, config) {
 #' Change the color map used by an existing surfwidget.
 #'
 #' @param widget A surfwidget object as returned by \code{\link{surfwidget}}.
-#' @param colorMap A vector of colors defining the new color map.
+#' @param colorMap A vector of at least two colours defining the new colour
+#'   map, or the name of one of the viewer's colour maps, such as
+#'   \code{"viridis"}.
 #'
-#' @return The modified surfwidget object (invisibly).
 #' @export
+#' @rdname surfwidget-shiny
 updateColorMap <- function(widget, colorMap) {
-  invoke_widget_method(widget, "setColorMap", colorMap)
+  invoke_widget_method(widget, "setColorMap",
+                       .scene_color_ramp(.scene_colormap(colorMap)))
 }
 
 
@@ -555,15 +641,16 @@ updateColorMap <- function(widget, colorMap) {
 #'
 #' Modify the minimum and maximum values used for data mapping.
 #'
-#' @param widget A surfwidget object as returned by \code{\link{surfwidget}}.
-#' @param min Numeric minimum value for the intensity range.
-#' @param max Numeric maximum value for the intensity range.
+#' @param min,max For \code{updateIRange()}, the data values at the two ends
+#'   of the colour map. For \code{updateThreshold()}, the limits of the hidden
+#'   band: values from \code{min} to \code{max} inclusive are not coloured,
+#'   and equal limits show every value.
 #'
 #' @export
 #' @rdname surfwidget-shiny
-#' @keywords internal
 updateIRange <- function(widget, min, max) {
-  invoke_widget_method(widget, "setIRange", min, max)
+  range <- .surfwidget_pair(min, max, strict = TRUE)
+  invoke_widget_method(widget, "setIRange", range[1L], range[2L])
 }
 
 
@@ -571,15 +658,11 @@ updateIRange <- function(widget, min, max) {
 #'
 #' Set the threshold limits for showing surface data.
 #'
-#' @param widget A surfwidget object as returned by \code{\link{surfwidget}}.
-#' @param min Numeric lower bound of the threshold.
-#' @param max Numeric upper bound of the threshold.
-#'
 #' @export
 #' @rdname surfwidget-shiny
-#' @keywords internal
 updateThreshold <- function(widget, min, max) {
-  invoke_widget_method(widget, "setThreshold", min, max)
+  band <- .surfwidget_pair(min, max)
+  invoke_widget_method(widget, "setThreshold", band[1L], band[2L])
 }
 
 
@@ -587,53 +670,56 @@ updateThreshold <- function(widget, min, max) {
 #'
 #' Replace the per-vertex colors of an existing surfwidget.
 #'
-#' @param widget A surfwidget object as returned by \code{\link{surfwidget}}.
-#' @param colors A vector of colors to apply to each vertex.
+#' @param colors Colours to show instead of the data: one colour for all
+#'   vertices, one per vertex (left hemisphere first when there are two), or a
+#'   list with elements \code{left} and \code{right}. \code{NA} leaves the
+#'   anatomy showing, a colour with an alpha channel is blended over it, and
+#'   \code{NULL} returns to the data colouring.
 #'
 #' @export
-
 #' @rdname surfwidget-shiny
-#' @keywords internal
 updateVertexColors <- function(widget, colors) {
-  invoke_widget_method(widget, "setVertexColors", colors)
+  counts <- vapply(widget$x$scene$geometries, `[[`, numeric(1), "vertexCount")
+  invoke_widget_method(widget, "setVertexColors",
+                       .surfwidget_vertex_colors(colors, counts))
 }
 
 
 #' Update Surface Opacity
 #'
-#' Adjust the overall opacity of an existing surfwidget.
+#' Adjust the overlay opacity of an existing surfwidget.
 #'
-#' @param widget A surfwidget object as returned by \code{\link{surfwidget}}.
 #' @param alpha Numeric opacity value between 0 (transparent) and 1 (opaque).
 #'
 #' @export
 #' @rdname surfwidget-shiny
 updateAlpha <- function(widget, alpha) {
-  invoke_widget_method(widget, "setAlpha", alpha)
+  invoke_widget_method(widget, "setAlpha",
+                       .surfwidget_number(alpha, "alpha", 0, 1))
 }
 
 #' Update Zoom Level
 #'
 #' Adjust the zoom level of a surfwidget widget.
 #'
-#' @param widget A surfwidget htmlwidget object.
-#' @param zoom   Numeric zoom factor.
+#' @param zoom Camera distance from the surface, in surface units; smaller
+#'   values are closer.
 #' @export
 #' @rdname surfwidget-shiny
 updateZoom <- function(widget, zoom) {
-  invoke_widget_method(widget, "setZoom", zoom)
+  invoke_widget_method(widget, "setZoom", .surfwidget_number(zoom, "zoom"))
 }
 
 #' Update Rotation Speed
 #'
-#' Change the automatic rotation speed of a surfwidget widget.
+#' Change how fast a surfwidget turns when it is dragged.
 #'
-#' @param widget A surfwidget htmlwidget object.
-#' @param speed  Numeric rotation speed.
+#' @param speed Numeric rotation speed; the viewer's default is 2.
 #' @export
 #' @rdname surfwidget-shiny
 updateRotationSpeed <- function(widget, speed) {
-  invoke_widget_method(widget, "setRotationSpeed", speed)
+  invoke_widget_method(widget, "setRotationSpeed",
+                       .surfwidget_number(speed, "speed", 0))
 }
 
 #' Debugging Helper for surfwidget
@@ -749,9 +835,9 @@ debug_surfwidget <- function(x, verbose = TRUE) {
     cat("\n=== JavaScript Debugging ===\n")
     cat("1. Open browser developer tools (F12)\n")
     cat("2. Go to Console tab\n")
-    cat("3. Run: neurosurface.setDebug(true)\n")
-    cat("4. Reload the page and check console for debug messages\n")
-    cat("5. Look for error messages in red\n\n")
+    cat("3. Look for error messages in red\n")
+    cat("4. For a log of the viewer's actions, run: surfview.setDebug(true)\n")
+    cat("   then switch maps or views; reloading the page turns it off\n\n")
     
     cat("=== Common Solutions ===\n")
     cat("- If widget is blank: Check JavaScript console for errors\n")

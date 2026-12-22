@@ -31,3 +31,8 @@ Computes exact linear threshold crossings from the same vertex-scalar model
 used by \code{\link[=render_surface_rgba]{render_surface_rgba()}}. Positive and negative levels are handled as
 independent regions for two-sided maps.
 }
+\examples{
+geom <- example_surface_geometry()
+surface_threshold_segments(coords(geom), faces(geom), c(0, 1, 2, 3),
+                           threshold = 1.5, tail = "positive")
+}

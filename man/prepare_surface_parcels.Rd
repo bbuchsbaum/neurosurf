@@ -55,3 +55,15 @@ reproduce the unconstrained membership argmax. Existing input behaviour
 is retained in membership mode, except that fractional smoothing counts
 are rejected rather than truncated.
 }
+\examples{
+geom <- load_fsaverage_std8("inflated")$lh
+# Four parcels along the anterior-posterior axis
+labels <- as.integer(cut(coords(geom)[, 2], 4))
+parcels <- prepare_surface_parcels(geom, labels)
+image <- render_surface_parcels(parcels, values = c(-1, 0, NA, 1),
+                                width = 120, height = 80, antialias = 2)
+table(image$labels)
+}
+\seealso{
+\code{\link[=render_surface_parcels]{render_surface_parcels()}}
+}

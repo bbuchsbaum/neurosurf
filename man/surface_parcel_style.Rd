@@ -79,3 +79,8 @@ filled-parcel outline), \code{alpha} in [0, 1], and \code{radius} (dilation in
 supersampled pixels; 0 is a hairline). Set \code{alpha = 0} to disable a line
 class.
 }
+\examples{
+style <- surface_parcel_style(fill_line = list(col = "darken", alpha = 0.4),
+                              parcel_line = list(alpha = 0))
+style$fill_line$alpha
+}

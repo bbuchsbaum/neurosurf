@@ -13,6 +13,18 @@ cpp_rasterize_surface_gbuffer <- function(projected, faces, width, height) {
     .Call(`_neurosurf_cpp_rasterize_surface_gbuffer`, projected, faces, width, height)
 }
 
+cpp_parcel_edge_class <- function(labels, filled) {
+    .Call(`_neurosurf_cpp_parcel_edge_class`, labels, filled)
+}
+
+cpp_dilate_mask <- function(mask, radius) {
+    .Call(`_neurosurf_cpp_dilate_mask`, mask, radius)
+}
+
+cpp_box_downsample <- function(m, ss) {
+    .Call(`_neurosurf_cpp_box_downsample`, m, ss)
+}
+
 #' Compute boundary hull points in world space (C++)
 #'
 #' @param vol flattened numeric array (dim = dims)

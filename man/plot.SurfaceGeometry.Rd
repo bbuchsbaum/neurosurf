@@ -22,9 +22,10 @@ Plot method for SurfaceGeometry objects
 \examples{
 \donttest{
 geom <- example_surface_geometry()
-if (interactive()) {
-  plot(geom)
-}
+null_device <- options(rgl.useNULL = !interactive())
+plot(geom)
+rgl::close3d()
+options(null_device)
 }
 
 }

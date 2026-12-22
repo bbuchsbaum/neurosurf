@@ -31,10 +31,14 @@ session, use \code{\link{render_surface_rgba}} or
 \code{\link{surface_figure}}.
 }
 \examples{
-\donttest{
-fs <- load_fsaverage_std8("inflated")
+geom <- example_surface_geometry()
+# Needs an OpenGL window, or webshot2 with a browser
 if (interactive()) {
-  img <- snapshot_surface(fs$lh, viewpoint = "lateral", specular = "black")
+  file <- snapshot_surface(geom, viewpoint = "lateral")
+  unlink(file)
 }
-}
+# Works anywhere
+panel <- render_surface_rgba(geom, 1:4, width = 120, height = 90)
+file <- write_surface_rgba(panel, tempfile(fileext = ".png"))
+unlink(file)
 }

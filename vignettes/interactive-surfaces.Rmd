@@ -35,8 +35,7 @@ uses package data, runs without a network connection, and keeps the scientific
 transformation in R.
 
 ```{r setup, include=FALSE}
-Sys.setenv(RGL_USE_NULL = "TRUE")
-options(rgl.useNULL = TRUE)
+old_options <- options(rgl.useNULL = TRUE)
 
 knitr::opts_chunk$set(
   collapse = TRUE,
@@ -441,3 +440,7 @@ portable assets, authored fallback text, provenance, or report behavior.
   shading, and PNG snapshots.
 - `vignette("introduction-to-neurosurf")` introduces `SurfaceGeometry`,
   `NeuroSurface`, and the package's other core data structures.
+
+```{r restore, include=FALSE}
+options(old_options)
+```

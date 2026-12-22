@@ -188,3 +188,30 @@ test_that("dorsal and ventral views of both hemispheres are side columns", {
   expect_named(only_dorsal$panels, "both_dorsal")
   expect_identical(only_dorsal$nrow, 1L)
 })
+
+test_that("a hemisphere supplied under the wrong name is an error", {
+  geom <- example_surface_geometry()   # declares "lh"
+  expect_error(surface_figure(rh = geom, values = 1:4), "declares hemisphere")
+})
+
+test_that("the colour key shows magnitude_opacity", {
+  geom <- example_surface_geometry()
+  draw <- function(...) {
+    render_surface_rgba(geom, c(-4, -1, 1, 4), limits = c(-4, 4),
+                        camera = "dorsal", width = 40, height = 30,
+                        antialias = 1, ...)
+  }
+  ramps <- function(panel) {
+    grob <- surface_colorbar_grob(panel)
+    lapply(Filter(function(g) inherits(g, "rastergrob"), grob$children),
+           function(g) as.character(g$raster))
+  }
+  faded <- draw(magnitude_opacity = list())
+  expect_false(identical(ramps(draw()), ramps(faded)))
+  expect_false(is.null(faded$provenance$magnitude_opacity))
+  # The weakest value of a fading map is closest to the anatomy's grey.
+  colour <- grDevices::col2rgb(ramps(faded)[[1]])
+  spread <- apply(colour, 2, max) - apply(colour, 2, min)
+  expect_lt(min(spread), 20)
+  expect_gt(max(spread), 60)
+})

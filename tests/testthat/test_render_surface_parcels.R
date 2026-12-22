@@ -1,5 +1,13 @@
 interior_mask <- function(m) {
-  s <- function(dy, dx) neurosurf:::.ns_shift(m, dy, dx, FALSE)
+  h <- nrow(m)
+  w <- ncol(m)
+  s <- function(dy, dx) {
+    out <- matrix(FALSE, h, w)
+    rows <- seq_len(h)[seq_len(h) - dy >= 1L & seq_len(h) - dy <= h]
+    cols <- seq_len(w)[seq_len(w) - dx >= 1L & seq_len(w) - dx <= w]
+    out[rows, cols] <- m[rows - dy, cols - dx]
+    out
+  }
   s(0L, 2L) & s(0L, -2L) & s(2L, 0L) & s(-2L, 0L)
 }
 
@@ -173,4 +181,41 @@ test_that("surface_sulcal_proxy is positive on crowns and negative in folds", {
   expect_lt(mean(depth[fold]), 0)
   expect_error(surface_sulcal_proxy(folded, uv_sphere(n_lat = 10L)), "topology")
   expect_error(surface_sulcal_proxy(1, inflated), "SurfaceGeometry")
+})
+
+test_that("raster helpers match their definitions", {
+  set.seed(1)
+  mask <- matrix(stats::runif(35 * 22) > 0.97, 35, 22)
+  slow <- function(mask, radius) {
+    out <- mask
+    on <- which(mask, arr.ind = TRUE)
+    for (y in seq_len(nrow(mask))) for (x in seq_len(ncol(mask))) {
+      out[y, x] <- any((on[, 1] - y)^2 + (on[, 2] - x)^2 <= radius^2 + 0.5)
+    }
+    out
+  }
+  for (radius in c(1L, 2L, 5L, 40L)) {
+    expect_identical(neurosurf:::cpp_dilate_mask(mask, radius),
+                     slow(mask, radius))
+  }
+  expect_identical(neurosurf:::cpp_dilate_mask(mask, 0L), mask)
+
+  # 1 silhouette, 2 beside a filled parcel, 3 medial wall, 4 plain parcels
+  labels <- rbind(c(-1L, -1L, -1L, -1L, -1L), c(-1L, 1L, 1L, 2L, 0L),
+                  c(-1L, 1L, 3L, 2L, 0L))
+  filled <- labels == 3L
+  expect_identical(neurosurf:::cpp_parcel_edge_class(labels, filled),
+                   rbind(c(0L, 0L, 0L, 0L, 0L), c(0L, 1L, 1L, 1L, 1L),
+                         c(0L, 1L, 2L, 2L, 3L)))
+  expect_equal(neurosurf:::cpp_box_downsample(matrix(1:16, 4), 2L),
+               matrix(c(3.5, 5.5, 11.5, 13.5), 2))
+})
+
+test_that("parcel names must be integer labels", {
+  geom <- load_fsaverage_std8("inflated")$lh
+  parcels <- prepare_surface_parcels(
+    geom, as.integer(cut(coords(geom)[, 2], 2)))
+  expect_error(render_surface_parcels(parcels, values = c(a = 1, b = 2),
+                                      width = 40, height = 30),
+               "integer parcel labels")
 })

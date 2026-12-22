@@ -25,9 +25,10 @@ Plot method for SurfaceSet objects
 \donttest{
 geom <- example_surface_geometry()
 ss <- surface_set(inflated = geom)
-if (interactive()) {
-  plot(ss)
-}
+null_device <- options(rgl.useNULL = !interactive())
+plot(ss)
+rgl::close3d()
+options(null_device)
 }
 
 }

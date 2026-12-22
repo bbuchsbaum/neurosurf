@@ -23,3 +23,8 @@ along the inflated surface normals after matching the two meshes' centres
 and RMS radii. Positive values mark gyral crowns and negative values sulcal
 fundi. Both geometries must share topology.
 }
+\examples{
+inflated <- load_fsaverage_std8("inflated")$lh
+white <- load_fsaverage_std8("white")$lh
+summary(surface_sulcal_proxy(white, inflated))
+}

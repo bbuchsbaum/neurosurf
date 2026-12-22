@@ -20,4 +20,14 @@ Useful links:
 \author{
 \strong{Maintainer}: Bradley R Buchsbaum \email{brad.buchsbaum@gmail.com} [copyright holder]
 
+Other contributors:
+\itemize{
+  \item three.js authors (Three.js code in the bundled viewer) [contributor, copyright holder]
+  \item ICRL (colormap code in the bundled viewer) [contributor, copyright holder]
+  \item Arjun Barrett (fflate code in the bundled viewer) [contributor, copyright holder]
+  \item Matt DesLauriers (lerp code in the bundled viewer) [contributor, copyright holder]
+  \item The General Hospital Corporation (FreeSurfer fsaverage templates in inst/extdata) [copyright holder]
+  \item Computational Brain Imaging Group (CBIG) (Schaefer parcellation in inst/extdata) [copyright holder]
+}
+
 }

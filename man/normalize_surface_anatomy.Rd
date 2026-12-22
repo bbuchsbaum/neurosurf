@@ -34,3 +34,7 @@ Converts curvature or sulcal depth to a centered display metric in
 [-0.5, 0.5], suitable for the surfview curvature layer. This changes only
 anatomical shading, never statistical values or surface coordinates.
 }
+\examples{
+normalize_surface_anatomy(c(-2, -1, 0, 1, 2))
+normalize_surface_anatomy(c(-2, -1, 0, 1, 2), "binary", midpoint = 0)
+}

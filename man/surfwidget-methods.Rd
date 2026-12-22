@@ -96,7 +96,11 @@ greys when a \code{SurfaceGeometry} is shown without data.}
 
 \item{thresh}{Optional. Threshold range for data visualization.}
 
-\item{vertexColors}{Optional. Vector of colors for each vertex.}
+\item{vertexColors}{Optional explicit colours, shown in place of the data
+colouring: one colour, or one per vertex of the geometry (for a
+\code{NeuroSurface} defined on a subset of vertices, also one per data
+value). \code{NA} leaves the anatomy showing. See
+\code{\link{updateVertexColors}} for how they combine with later updates.}
 
 \item{alpha}{Opacity of the surface (0 to 1).}
 
@@ -148,6 +152,9 @@ bilateral and portable-scene contract.
 controls behavior and enables the compact map, anatomical-view, reset, and
 PNG controls. Set these fields on \code{\link{surface_scene}} for an explicit
 scene.
+
+An argument that the method for \code{x} does not use is an error,
+so a misspelled option cannot be silently dropped.
 }
 \examples{
 \donttest{
