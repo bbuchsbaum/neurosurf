@@ -41,7 +41,7 @@ smooth(x, ...)
 \item{iteration}{An integer specifying the number of smoothing iterations to apply. More iterations result in a smoother surface but can also lead to excessive flattening.}
 }
 \value{
-The function returns the smoothed \code{SurfaceGeometry} object with the updated mesh.
+The function returns the smoothed \code{SurfaceGeometry} object with the updated mesh and matching edge lengths.
 }
 \description{
 The \code{smooth} function is a generic function designed to apply smoothing operations to various surface objects. The specific behavior of the function depends on the class of the object passed as the \code{x} argument. It can be used to smooth the geometry of a surface, the data associated with a surface, or other related operations depending on the method implemented for the object's class.

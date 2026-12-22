@@ -17,7 +17,7 @@ cpp_rasterize_surface_gbuffer <- function(projected, faces, width, height) {
 #'
 #' @param vol flattened numeric array (dim = dims)
 #' @param dims integer vector length 3 (nx, ny, nz)
-#' @param grid2world 4x4 matrix mapping voxel indices to world coords
+#' @param grid2world 4x4 matrix mapping 0-based voxel indices to world coords
 #' @param thresh intensity threshold
 #' @param n_points max number of hull points (approximate)
 #' @param mask optional logical vector same length as vol; if empty, ignored
@@ -31,8 +31,20 @@ estimate_sdf_rigid_cpp <- function(hull_world, sdf, sdf_dim, world2grid_sdf, ini
     .Call(`_neurosurf_estimate_sdf_rigid_cpp`, hull_world, sdf, sdf_dim, world2grid_sdf, init_par, outside_penalty, method)
 }
 
-find_roi_boundaries_cpp <- function(faces, vertex_id) {
-    .Call(`_neurosurf_find_roi_boundaries_cpp`, faces, vertex_id)
+geodesic_radius_cpp <- function(n, from, to, weights, sources, radius, keep_distance) {
+    .Call(`_neurosurf_geodesic_radius_cpp`, n, from, to, weights, sources, radius, keep_distance)
+}
+
+geodesic_mean_cpp <- function(n, from, to, weights, sources, radius, values, present) {
+    .Call(`_neurosurf_geodesic_mean_cpp`, n, from, to, weights, sources, radius, values, present)
+}
+
+euclidean_radius_cpp <- function(points, sources, radius, keep_distance) {
+    .Call(`_neurosurf_euclidean_radius_cpp`, points, sources, radius, keep_distance)
+}
+
+neighbor_matrices_cpp <- function(sources, offset, j, d) {
+    .Call(`_neurosurf_neighbor_matrices_cpp`, sources, offset, j, d)
 }
 
 roi_boundary_loops_cpp <- function(vertices, faces, vertex_id) {

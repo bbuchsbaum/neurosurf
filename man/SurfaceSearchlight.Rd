@@ -20,7 +20,7 @@ metric selected by \code{distance_type} (Euclidean by default).
 Must be a positive, length-one value.}
 
 \item{nodeset}{Integer vector, optional subset of surface node indices to use.
-If provided, the vector must contain at least one node index.}
+If provided, it must contain more than one index, without duplicates.}
 
 \item{distance_type}{Character, the distance metric to use: \code{"euclidean"}
 (the default), \code{"geodesic"}, or \code{"spherical"}. Note that the default
@@ -42,7 +42,9 @@ for distance along the mesh.
 Create a systematic Searchlight iterator for a surface mesh.
 
 This function creates a systematic searchlight iterator, which visits each node
-of the surface mesh in order. The searchlight region for each node is defined
+of the surface mesh in order, or the members of \code{nodeset} in the order
+given. If \code{nodeset} is supplied, searchlights contain only its members,
+and geodesic paths may not leave it. The searchlight region for each node is defined
 by the specified radius and distance metric.
 The Euclidean default is retained for compatibility with existing analyses.
 Pass \code{distance_type} explicitly to this function and

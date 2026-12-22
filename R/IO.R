@@ -963,7 +963,6 @@ loadGIFTISurface <- function(meta_info) {
 #' # geom <- loadFSSurface(meta)
 #' }
 #'
-#' @importFrom plyr rbind.fill.matrix
 #' @importFrom readr read_table
 #' @export
 loadFSSurface <- function(meta_info, surf_to_world = diag(4)) {

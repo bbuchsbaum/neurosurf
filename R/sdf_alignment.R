@@ -79,7 +79,8 @@ estimate_sdf_rigid <- function(hull_world,
 
   if (all(init_par == 0)) {
     hull_ctr <- colMeans(hull_world)
-    center_grid <- (dim(sdf_vol) + 1) / 2
+    # trans() maps 0-based voxel coordinates to world coordinates.
+    center_grid <- (dim(sdf_vol) - 1) / 2
     center_world <- as.numeric(c(center_grid, 1) %*% t(trans_sdf))[1:3]
     init_par[1:3] <- center_world - hull_ctr
   }

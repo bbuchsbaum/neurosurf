@@ -1,152 +1,114 @@
 #include <Rcpp.h>
-#include <vector>
 #include <algorithm>
+#include <cmath>
 #include <map>
-#include <unordered_map>
 #include <set>
-#include <deque>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 using namespace Rcpp;
 
-struct Edge {
-  int u, v;
-  bool operator<(const Edge& other) const {
-    if (u != other.u) return u < other.u;
-    return v < other.v;
-  }
-  bool operator==(const Edge& other) const {
-    return u == other.u && v == other.v;
-  }
-};
+namespace {
 
-// Simple boundary edge (v1 < v2, 0-based vertex indices)
-struct BoundaryEdge {
-  int v1;
-  int v2;
-};
-
-// [[Rcpp::export]]
-List find_roi_boundaries_cpp(const IntegerMatrix& faces, const IntegerVector& vertex_id) {
-  const int n_faces = faces.nrow();
-  if (n_faces == 0 || vertex_id.size() == 0) {
-    return List::create(_["boundary_verts"] = List(),
-                        _["boundary_roi_id"] = IntegerVector(),
-                        _["roi_components"] = IntegerVector());
-  }
-
-  // ROI -> edges along its boundary
-  std::map<int, std::vector<Edge>> roi_edges;
-  roi_edges.clear();
-  roi_edges.swap(roi_edges); // ensure empty capacity? optional
-
-  for (int i = 0; i < n_faces; ++i) {
-    int a = faces(i, 0) - 1; // zero-based
-    int b = faces(i, 1) - 1;
-    int c = faces(i, 2) - 1;
-
-    int r1 = vertex_id[a];
-    int r2 = vertex_id[b];
-    int r3 = vertex_id[c];
-
-    // skip internal faces
-    if (r1 == r2 && r2 == r3) continue;
-
-    auto add_edge = [&](int v1, int v2, int roi) {
-      if (v1 > v2) std::swap(v1, v2);
-      roi_edges[roi].push_back({v1, v2});
-    };
-
-    if (r1 == r2) add_edge(a, b, r1);
-    if (r2 == r3) add_edge(b, c, r2);
-    if (r3 == r1) add_edge(c, a, r3);
-  }
-
-  List out_boundary_verts;
-  IntegerVector out_boundary_roi;
-  std::map<int, int> comp_counts;
-
-  for (auto& kv : roi_edges) {
-    int roi = kv.first;
-    std::vector<Edge>& edges = kv.second;
-    if (edges.empty()) {
-      comp_counts[roi] = 0;
-      continue;
-    }
-
-    std::sort(edges.begin(), edges.end());
-    edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
-
-    // adjacency list (sparse: boundary vertices only)
-    std::map<int, std::vector<int>> adj;
+// Splits an undirected graph into trails that use every edge exactly once:
+// simple cycles (each vertex once) and open chains. Open chains arise where
+// the boundary edges of an ROI dead-end: at the rim of an open mesh, and at
+// one-vertex-wide spurs, which have no edges leading back.
+class TrailTracer {
+ public:
+  TrailTracer(const NumericMatrix& vertices,
+              const std::set<std::pair<int, int>>& edges)
+      : vertices_(vertices) {
     for (const auto& e : edges) {
-      adj[e.u].push_back(e.v);
-      adj[e.v].push_back(e.u);
+      adj_[e.first].push_back(e.second);
+      adj_[e.second].push_back(e.first);
     }
-
-    int comps = 0;
-
-    while (!adj.empty()) {
-      int start = adj.begin()->first;
-      std::vector<int> path;
-      path.reserve(adj.size());
-      int current = start;
-      int prev = -1;
-
-      while (true) {
-        path.push_back(current);
-        auto it = adj.find(current);
-        if (it == adj.end()) break;
-        std::vector<int>& nbrs = it->second;
-        // pick a neighbor not equal to prev
-        int next = -1;
-        for (size_t k = 0; k < nbrs.size(); ++k) {
-          if (nbrs[k] != prev) { next = nbrs[k]; nbrs.erase(nbrs.begin() + k); break; }
-        }
-        if (nbrs.empty()) adj.erase(it);
-        if (next == -1) break;
-
-        // remove back-edge
-        auto it2 = adj.find(next);
-        if (it2 != adj.end()) {
-          std::vector<int>& nbrs2 = it2->second;
-          for (size_t k = 0; k < nbrs2.size(); ++k) {
-            if (nbrs2[k] == current) { nbrs2.erase(nbrs2.begin() + k); break; }
-          }
-          if (nbrs2.empty()) adj.erase(it2);
-        }
-
-        prev = current;
-        current = next;
-        if (current == start) break; // closed loop
-      }
-
-      if (path.size() >= 3) {
-        comps++;
-        IntegerVector loop(path.size());
-        for (size_t k = 0; k < path.size(); ++k) loop[k] = path[k] + 1; // back to 1-based
-        out_boundary_verts.push_back(loop);
-        out_boundary_roi.push_back(roi);
-      }
-    }
-
-    comp_counts[roi] = comps;
+    for (auto& a : adj_) std::sort(a.second.begin(), a.second.end());
   }
 
-  // roi_components aligned to sorted unique vertex ids
-  std::vector<int> distinct = as<std::vector<int>>(vertex_id);
-  std::sort(distinct.begin(), distinct.end());
-  distinct.erase(std::unique(distinct.begin(), distinct.end()), distinct.end());
-
-  IntegerVector roi_components(distinct.size());
-  for (size_t i = 0; i < distinct.size(); ++i) {
-    auto it = comp_counts.find(distinct[i]);
-    roi_components[i] = (it != comp_counts.end()) ? it->second : 0;
+  void trace() {
+    // Trails can only end at odd-degree vertices. Dead ends go first so a spur
+    // is one chain, then other odd vertices, then the remaining closed loops.
+    trace_from([](std::size_t degree) { return degree == 1; });
+    trace_from([](std::size_t degree) { return degree % 2 == 1; });
+    trace_from([](std::size_t degree) { return degree > 0; });
   }
 
-  return List::create(_["boundary_verts"] = out_boundary_verts,
-                      _["boundary_roi_id"] = out_boundary_roi,
-                      _["roi_components"] = roi_components);
-}
+  std::vector<std::vector<int>> loops;   // closing vertex not repeated
+  std::vector<std::vector<int>> chains;
+
+ private:
+  template <typename Eligible>
+  void trace_from(Eligible eligible) {
+    for (auto& a : adj_) {
+      while (eligible(a.second.size())) walk(a.first);
+    }
+  }
+
+  void walk(int start) {
+    std::vector<int> path(1, start);
+    std::map<int, std::size_t> position;
+    position[start] = 0;
+    while (true) {
+      const int cur = path.back();
+      std::vector<int>& nbrs = adj_[cur];
+      if (nbrs.empty()) break;
+      const int next =
+          path.size() < 2 ? nbrs.front() : straightest(path[path.size() - 2], cur);
+      erase(nbrs, next);
+      erase(adj_[next], cur);
+
+      const auto seen = position.find(next);
+      if (seen == position.end()) {
+        position[next] = path.size();
+        path.push_back(next);
+        continue;
+      }
+      // The walk met itself: cut the cycle off and carry on from its root.
+      const std::size_t root = seen->second;
+      loops.emplace_back(path.begin() + root, path.end());
+      for (std::size_t k = root + 1; k < path.size(); ++k) {
+        position.erase(path[k]);
+      }
+      path.resize(root + 1);
+    }
+    if (path.size() > 1) chains.push_back(path);
+  }
+
+  static void erase(std::vector<int>& values, int value) {
+    values.erase(std::find(values.begin(), values.end(), value));
+  }
+
+  // Unused neighbour of `cur` that turns least from the direction prev -> cur.
+  int straightest(int prev, int cur) {
+    const std::vector<int>& nbrs = adj_[cur];
+    int best = nbrs.front();
+    double best_dot = -2.0;
+    for (int nbr : nbrs) {
+      double dot = 0.0, in = 0.0, out = 0.0;
+      for (int a = 0; a < 3; ++a) {
+        const double x = vertices_(cur, a) - vertices_(prev, a);
+        const double y = vertices_(nbr, a) - vertices_(cur, a);
+        dot += x * y;
+        in += x * x;
+        out += y * y;
+      }
+      const double scale = std::sqrt(in) * std::sqrt(out);
+      dot = scale > 0.0 ? dot / scale : -1.0;
+      if (dot > best_dot) {
+        best_dot = dot;
+        best = nbr;
+      }
+    }
+    return best;
+  }
+
+  const NumericMatrix& vertices_;
+  std::map<int, std::vector<int>> adj_;
+};
+
+}  // namespace
 
 // [[Rcpp::export]]
 List roi_boundary_loops_cpp(const NumericMatrix& vertices,
@@ -155,12 +117,16 @@ List roi_boundary_loops_cpp(const NumericMatrix& vertices,
 
   const int nV = vertices.nrow();
   const int nF = faces.nrow();
+  if (vertices.ncol() != 3 || faces.ncol() != 3 || vertex_id.size() != nV) {
+    stop("vertices, faces and vertex_id have inconsistent dimensions");
+  }
 
   List empty = List::create(
     _["boundary"]        = List::create(),
     _["boundary_roi_id"] = IntegerVector(),
     _["roi_components"]  = IntegerVector(),
     _["boundary_verts"]  = List::create(),
+    _["closed"]          = LogicalVector(),
     _["roi_ids"]         = IntegerVector()
   );
 
@@ -212,166 +178,48 @@ List roi_boundary_loops_cpp(const NumericMatrix& vertices,
   std::vector<int> roi_components(nRoi, 0);
 
   // ---------------------------------------------------------------
-  // Step 3: trace boundary loops per ROI using directed half-edge
-  //         consumption with angle-based pairing at T-junctions.
-  //
-  // Every undirected edge (u, v) yields two directed half-edges:
-  // (u→v) and (v→u).  We consume half-edges one at a time, always
-  // choosing the continuation whose outgoing direction is most
-  // collinear with the incoming direction (smallest turning angle).
-  // This naturally resolves T-junctions (degree > 2) into separate
-  // geometrically consistent loops without the single-loop collapse
-  // bug of the previous BFS-per-component approach.
+  // Step 3: trace each ROI's boundary edges, closed loops before chains.
   // ---------------------------------------------------------------
-  List out_boundary;
-  List out_verts;
-  IntegerVector out_roi;
+  std::vector<NumericMatrix> out_boundary;
+  std::vector<IntegerVector> out_verts;
+  std::vector<int> out_roi;
+  std::vector<int> out_closed;
 
-  for (auto& kv : roi_edges) {
-    const int roi      = kv.first;
-    const auto& edges  = kv.second; // canonical (v1 < v2) pairs, deduplicated
-    if (edges.empty()) continue;
-
-    // Directed adjacency: for each undirected edge add both directions.
-    std::map<int, std::vector<int>> adj;
-    for (const auto& e : edges) {
-      adj[e.first].push_back(e.second);
-      adj[e.second].push_back(e.first);
+  auto emit = [&](const std::vector<int>& path, bool closed, int roi) {
+    const int K = static_cast<int>(path.size());
+    const int L = closed ? K + 1 : K;  // closed loops repeat their first vertex
+    NumericMatrix coords(L, 3);
+    IntegerVector ids(L);
+    for (int k = 0; k < L; ++k) {
+      const int v = path[k % K];
+      ids[k] = v + 1;
+      for (int a = 0; a < 3; ++a) coords(k, a) = vertices(v, a);
     }
-    // Sort neighbour lists for determinism.
-    for (auto& a : adj) std::sort(a.second.begin(), a.second.end());
+    out_boundary.push_back(coords);
+    out_verts.push_back(ids);
+    out_roi.push_back(roi);
+    out_closed.push_back(closed);
+  };
 
-    // Track consumed directed half-edges.
-    std::set<std::pair<int,int>> used;
-
-    int n_loops = 0;
-
-    // Iterate over every directed half-edge; start a new loop whenever
-    // we find one that has not yet been consumed.
-    for (const auto& e : edges) {
-      for (int dir = 0; dir < 2; ++dir) {
-        const int start = (dir == 0) ? e.first  : e.second;
-        const int first = (dir == 0) ? e.second : e.first;
-
-        if (used.count({start, first})) continue;
-
-        // --- trace one loop beginning with half-edge start → first ---
-        used.insert({start, first});
-
-        std::vector<int> path;
-        path.reserve(32);
-        path.push_back(start);
-
-        int prev = start;
-        int cur  = first;
-        bool closed = false;
-
-        // Safety bound: a simple polygon can have at most 2*|edges| steps.
-        const int max_steps = static_cast<int>(edges.size()) * 2 + 4;
-
-        for (int step = 0; step < max_steps; ++step) {
-          // Closure check before appending.
-          if (cur == start) { closed = true; break; }
-
-          path.push_back(cur);
-
-          // Incoming direction vector at cur (from prev).
-          double ix = vertices(cur, 0) - vertices(prev, 0);
-          double iy = vertices(cur, 1) - vertices(prev, 1);
-          double iz = vertices(cur, 2) - vertices(prev, 2);
-          double ilen = std::sqrt(ix*ix + iy*iy + iz*iz);
-          const bool has_dir = (ilen > 1e-12);
-          if (has_dir) { ix /= ilen; iy /= ilen; iz /= ilen; }
-
-          // Pick unused outgoing half-edge whose direction is most
-          // collinear with the incoming direction (dot product most
-          // negative = straightest continuation, least turning).
-          // Backtracking to prev is explicitly excluded.
-          int  best     = -1;
-          double best_dot =  2.0; // sentinal; lower is better
-
-          const auto it = adj.find(cur);
-          if (it == adj.end()) break;
-          for (int nbr : it->second) {
-            if (nbr == prev) continue;
-            if (used.count({cur, nbr})) continue;
-
-            if (!has_dir) { best = nbr; break; } // no direction info yet
-
-            double ox = vertices(nbr, 0) - vertices(cur, 0);
-            double oy = vertices(nbr, 1) - vertices(cur, 1);
-            double oz = vertices(nbr, 2) - vertices(cur, 2);
-            double olen = std::sqrt(ox*ox + oy*oy + oz*oz);
-            if (olen < 1e-12) { best = nbr; break; }
-            ox /= olen; oy /= olen; oz /= olen;
-
-            double dot = ix*ox + iy*oy + iz*oz;
-            if (dot < best_dot) { best_dot = dot; best = nbr; }
-          }
-
-          if (best == -1) break; // dead end – open/degenerate chain
-
-          used.insert({cur, best});
-          prev = cur;
-          cur  = best;
-        }
-
-        // Require at least 3 unique vertices (triangle is the minimum
-        // closed polygon) before emitting this loop.
-        if (!closed || path.size() < 3) continue;
-
-        // Mark all reverse half-edges as used so the same ring is not
-        // traced again in the opposite direction.
-        {
-          const int K = static_cast<int>(path.size());
-          for (int k = 0; k + 1 < K; ++k)
-            used.insert({path[k + 1], path[k]});
-          // reverse of the closing half-edge (path[K-1] → start)
-          used.insert({path[0], path[K - 1]});
-        }
-
-        ++n_loops;
-
-        // Build output: path[0..K-1] are unique vertices; append path[0]
-        // as the closing point so rgl::lines3d() draws a closed polygon.
-        const int K = static_cast<int>(path.size());
-        const int L = K + 1; // +1 for closing vertex
-        NumericMatrix coords(L, 3);
-        IntegerVector vloop(L);
-
-        for (int k = 0; k < K; ++k) {
-          const int v = path[k]; // 0-based
-          vloop[k]      = v + 1; // 1-based for R
-          coords(k, 0)  = vertices(v, 0);
-          coords(k, 1)  = vertices(v, 1);
-          coords(k, 2)  = vertices(v, 2);
-        }
-        // Closing vertex (repeat of path[0]).
-        {
-          const int v   = path[0];
-          vloop[K]      = v + 1;
-          coords(K, 0)  = vertices(v, 0);
-          coords(K, 1)  = vertices(v, 1);
-          coords(K, 2)  = vertices(v, 2);
-        }
-
-        out_boundary.push_back(coords);
-        out_verts.push_back(vloop);
-        out_roi.push_back(roi);
-      }
-    }
-
-    roi_components[roi_idx_map[roi]] = n_loops;
+  for (const auto& kv : roi_edges) {
+    Rcpp::checkUserInterrupt();
+    TrailTracer tracer(vertices, kv.second);
+    tracer.trace();
+    for (const auto& path : tracer.loops) emit(path, true, kv.first);
+    for (const auto& path : tracer.chains) emit(path, false, kv.first);
+    roi_components[roi_idx_map[kv.first]] =
+        static_cast<int>(tracer.loops.size() + tracer.chains.size());
   }
 
   IntegerVector roi_comp_R(nRoi);
   for (int i = 0; i < nRoi; ++i) roi_comp_R[i] = roi_components[i];
 
   return List::create(
-    _["boundary"]        = out_boundary,
-    _["boundary_roi_id"] = out_roi,
+    _["boundary"]        = wrap(out_boundary),
+    _["boundary_roi_id"] = wrap(out_roi),
     _["roi_components"]  = roi_comp_R,
-    _["boundary_verts"]  = out_verts,
+    _["boundary_verts"]  = wrap(out_verts),
+    _["closed"]          = LogicalVector(out_closed.begin(), out_closed.end()),
     _["roi_ids"]         = wrap(all_rois)
   );
 }

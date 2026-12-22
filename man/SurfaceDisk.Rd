@@ -7,21 +7,24 @@
 SurfaceDisk(surf, index, radius, max_order = NULL)
 }
 \arguments{
-\item{surf}{a \code{SurfaceGeometry} or \code{BrainSurface} or \code{BrainSurfaceVector}}
+\item{surf}{a \code{SurfaceGeometry}, \code{NeuroSurface} or
+\code{NeuroSurfaceVector}}
 
 \item{index}{the index of the central surface node. Must be a numeric
-integer value within \code{1:length(V(surf@graph))}.}
+integer value within \code{1:length(nodes(surf))}.}
 
 \item{radius}{the size in mm of the geodesic radius. Must be a single
 positive numeric value.}
 
-\item{max_order}{maximum number of edges to traverse.
-default is computed based on average edge length.}
+\item{max_order}{optional maximum number of edges between \code{index} and a
+vertex of the disk. By default only \code{radius} limits the disk.}
 }
 \value{
-An \code{ROISurfaceVector} if \code{surf} is a \code{BrainSurface} or
-\code{BrainSurfaceVector}, otherwise an \code{ROISurface} containing the
-vertices within the specified geodesic radius.
+For a \code{SurfaceGeometry}, an \code{ROISurface} containing the
+vertices closer than \code{radius} to \code{index}, nearest first. For a
+\code{NeuroSurface} or \code{NeuroSurfaceVector}, an
+\code{ROISurfaceVector} with one row per data column and one column per
+vertex of the disk; vertices for which \code{surf} has no data are omitted.
 }
 \description{
 Creates a Region on a Surface from a radius and surface
@@ -30,4 +33,11 @@ Creates a Region on a Surface from a radius and surface
 The igraph associated with \code{surf} must have an edge
 attribute named \code{dist} containing numeric weights with no
 \code{NA} values.
+}
+\examples{
+geom <- example_surface_geometry()
+indices(SurfaceDisk(geom, index = 1, radius = 1.2))
+
+surf <- NeuroSurface(geom, indices = 1:4, data = c(10, 20, 30, 40))
+values(SurfaceDisk(surf, index = 1, radius = 1.2))
 }

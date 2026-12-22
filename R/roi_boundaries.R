@@ -17,9 +17,12 @@
 #'     mesh-edge parcel adjacency are preserved, including small parcels.
 #'   \item \code{"faces"}: returns a logical vector indicating which faces lie
 #'     on a boundary between ROIs.
-#'   \item \code{"edge_vertices"}: returns boundary polygons traced through
-#'     mesh vertices. Borders are traced along vertices on both sides of a
-#'     boundary, which can read as a thicker double line on coarse meshes.
+#'   \item \code{"edge_vertices"}: returns boundary paths traced through mesh
+#'     vertices, using every boundary edge once. Paths are closed loops except
+#'     where a boundary dead-ends, at the rim of an open mesh or along a
+#'     one-vertex-wide spur; those are open chains. Borders are traced along
+#'     vertices on both sides of a boundary, which can read as a thicker double
+#'     line on coarse meshes.
 #' }
 #'
 #' @param vertices Numeric matrix of vertex coordinates (\eqn{n \times 3}).
@@ -28,8 +31,8 @@
 #' @param boundary_method One of \code{"midpoint"}, \code{"faces"},
 #'   \code{"edge_vertices"}, or \code{"smooth"}.
 #' @param verbose Logical; if \code{TRUE}, print progress messages.
-#' @param use_cpp Logical; if \code{TRUE}, use optimized C++ implementation
-#'   (applies to \code{"edge_vertices"} only).
+#' @param use_cpp Ignored. The separate R implementation has been removed; the
+#'   argument is kept so that existing calls keep working.
 #' @param boundary_smooth Non-negative integer membership-smoothing iterations
 #'   for \code{"smooth"}. Zero reproduces midpoint segment geometry.
 #' @param t_clamp For \code{"smooth"}, symmetric edge-fraction bounds
@@ -59,15 +62,19 @@
 #'     \code{nrow(faces)} indicating boundary faces.
 #'     For \code{"midpoint"}: list of \eqn{2 \times 3} coordinate matrices, one
 #'     per contour segment.
-#'     For \code{"edge_vertices"}: list of coordinate matrices (\eqn{k \times 3})
-#'     giving boundary polygons for each connected ROI component.}
+#'     For \code{"edge_vertices"}: list of coordinate matrices (\eqn{k \times 3}),
+#'     one per boundary path. Closed loops repeat their first point.}
 #'   \item{\code{boundary_roi_id}}{Integer vector giving the ROI id associated
-#'     with each boundary polygon (empty for \code{"faces"}).}
-#'   \item{\code{roi_components}}{Integer vector giving the number of connected
-#'     components for each ROI (indexed parallel to \code{sort(unique(vertex_id))}).}
+#'     with each boundary path (empty for \code{"faces"}).}
+#'   \item{\code{roi_components}}{Integer vector parallel to
+#'     \code{sort(unique(vertex_id))}. For \code{"midpoint"}: the number of
+#'     connected components of each ROI on the mesh. For \code{"edge_vertices"}:
+#'     the number of boundary paths of each ROI.}
 #'   \item{\code{boundary_verts}}{For \code{"edge_vertices"}: list of integer
-#'     vectors giving the vertex ids used for each boundary polygon; \code{NULL}
+#'     vectors giving the vertex ids used for each boundary path; \code{NULL}
 #'     for \code{"faces"}.}
+#'   \item{\code{closed}}{For \code{"edge_vertices"}: logical vector, \code{TRUE}
+#'     for closed loops and \code{FALSE} for open chains.}
 #' }
 #' For \code{"smooth"}, \code{boundary} contains ordered polylines (closed
 #' paths repeat their first point). Additional fields are \code{label_pair}
@@ -106,8 +113,6 @@
 #' str(b$boundary)
 #' }
 #'
-#' @importFrom igraph graph_from_edgelist components degree neighbors delete_edges
-#'   get_edge_ids shortest_paths V
 #' @export
 find_roi_boundaries <- function(vertices,
                                 faces,
@@ -158,6 +163,8 @@ find_roi_boundaries <- function(vertices,
       boundary_verts = NULL
     ))
   }
+
+  roi_ids_all <- sort(unique(vertex_id))
 
   if (boundary_method == "midpoint") {
     # midpoint method --------------------------------------------------------
@@ -212,10 +219,12 @@ find_roi_boundaries <- function(vertices,
       seg_vid <- c(seg_vid, v1[three], v2[three], v3[three])
     }
 
+    roi_components <- .roi_component_counts(faces, vertex_id, roi_ids_all)
+
     nseg <- nrow(starts)
     if (is.null(nseg) || nseg == 0L) {
       return(list(boundary = list(), boundary_roi_id = integer(0L),
-                  roi_components = integer(length(sort(unique(vertex_id)))),
+                  roi_components = roi_components,
                   boundary_verts = list()))
     }
 
@@ -223,10 +232,6 @@ find_roi_boundaries <- function(vertices,
       rbind(starts[i, ], ends[i, ])
     })
     boundary_verts <- lapply(seg_vid, function(v) c(v, v))
-
-    roi_ids_all <- sort(unique(vertex_id))
-    roi_components <- tabulate(match(seg_roi, roi_ids_all),
-                               nbins = length(roi_ids_all))
 
     return(list(
       boundary = boundary,
@@ -238,218 +243,29 @@ find_roi_boundaries <- function(vertices,
 
   # edge_vertices method ----------------------------------------------------
 
-  if (use_cpp) {
-    if (verbose) message("Computing ROI boundary loops via C++ ...")
-    res <- roi_boundary_loops_cpp(vertices, faces, as.integer(vertex_id))
-    # Drop roi_ids if you don't want it in the public API
-    res$roi_ids <- NULL
-    return(res)
-  } else {
-    # Face "colour" is the ROI id of the first vertex of each face
-    face_color <- faces_roi_ids[, 1L]
+  if (verbose) message("Computing ROI boundary paths...")
+  res <- roi_boundary_loops_cpp(vertices, faces, as.integer(vertex_id))
+  res$roi_ids <- NULL
+  res
+}
 
-    # Faces that touch more than one ROI
-    n_rois_per_face <- apply(faces_roi_ids, 1L, function(x) length(unique(x)))
-    boundary_faces_mask <- n_rois_per_face > 1L
-
-    # Construct edges (three per face)
-    e1 <- cbind(faces[, 1L], faces[, 2L])
-    e2 <- cbind(faces[, 2L], faces[, 3L])
-    e3 <- cbind(faces[, 3L], faces[, 1L])
-    all_edges <- rbind(e1, e2, e3)
-
-    # Edge metadata replicated per face
-    edge_face_color <- rep(face_color, each = 3L)
-    edge_face_id <- rep(seq_len(nrow(faces)), each = 3L)
-    edge_is_boundary_face <- rep(boundary_faces_mask, each = 3L)
-
-    # Sort within edges so (u,v) == (v,u)
-    all_edges_sorted <- t(apply(all_edges, 1L, sort))
-
-    if (verbose) message("Building edge table...")
-    edges_df <- data.frame(
-      v1 = all_edges_sorted[, 1L],
-      v2 = all_edges_sorted[, 2L],
-      roi_v1 = vertex_id[all_edges_sorted[, 1L]],
-      roi_v2 = vertex_id[all_edges_sorted[, 2L]],
-      face_color = edge_face_color,
-      face_id = edge_face_id,
-      boundary_face = as.integer(edge_is_boundary_face),
-      stringsAsFactors = FALSE
-    )
-
-    # Sort by vertices so duplicate edges become adjacent
-    ord <- order(edges_df$v1, edges_df$v2)
-    edges_df_sorted <- edges_df[ord, ]
-
-    if (nrow(edges_df_sorted) %% 2L != 0L) {
-      warning("Mesh edges are not consistently paired; results may be unreliable for open meshes.")
-      edges_df_sorted <- edges_df_sorted[seq_len(nrow(edges_df_sorted) - 1L), ]
-    }
-
-    odd_idx <- seq(1L, nrow(edges_df_sorted), by = 2L)
-    even_idx <- seq(2L, nrow(edges_df_sorted), by = 2L)
-
-    e_odd <- edges_df_sorted[odd_idx, ]
-    e_even <- edges_df_sorted[even_idx, ]
-
-    # Unique edges and their meta-data
-    unique_edges <- data.frame(
-      v1 = e_odd$v1,
-      v2 = e_odd$v2,
-      roi_v1 = e_odd$roi_v1,
-      roi_v2 = e_odd$roi_v2,
-      diff_color = as.integer(e_odd$face_color != e_even$face_color),
-      face_id1 = e_odd$face_id,
-      face_id2 = e_even$face_id,
-      boundary_face = pmax(e_odd$boundary_face, e_even$boundary_face),
-      stringsAsFactors = FALSE
-    )
-  }
-
-  roi_ids <- sort(unique(vertex_id))
-  nrois <- length(roi_ids)
-  roi_components <- numeric(nrois)
-
-  # Pre-split edge rows by ROI to avoid repeated which() scans
-  if (nrow(unique_edges) == 0L) {
-    return(list(
-      boundary = list(),
-      boundary_roi_id = integer(0L),
-      roi_components = integer(length(roi_ids)),
-      boundary_verts = list()
-    ))
-  }
-
-  edges_by_roi <- split(seq_len(nrow(unique_edges)), unique_edges$roi_v1)
-
-  boundaries <- list()
-  boundary_roi_id <- integer(0L)
-  boundary_verts <- list()
-  n_bounds <- 1L
-
-  for (i in seq_len(nrois)) {
-    current_roi <- roi_ids[i]
-    if (verbose && i %% 25 == 1) message("Processing ROI ", i, "/", nrois, " (id=", current_roi, ")")
-
-    # Edges that connect two vertices of this ROI and belong to a boundary face
-    idx <- edges_by_roi[[as.character(current_roi)]]
-    if (!length(idx)) {
-      roi_components[i] <- 0L
-      next
-    }
-
-    idx <- idx[unique_edges$roi_v2[idx] == current_roi & unique_edges$boundary_face[idx] == 1L]
-
-    if (!length(idx)) {
-      roi_components[i] <- 0L
-      next
-    }
-
-    subset_edges <- unique_edges[idx, ]
-
-    edge_list <- cbind(subset_edges$v1, subset_edges$v2)
-    g <- igraph::graph_from_edgelist(as.matrix(edge_list), directed = FALSE)
-    deg <- igraph::degree(g)
-
-    comps <- igraph::components(g)
-    roi_components[i] <- comps$no
-
-    for (j in seq_len(comps$no)) {
-      comp_nodes <- igraph::V(g)[comps$membership == j]
-      deg2_nodes <- comp_nodes[deg[comp_nodes] == 2L]
-
-      if (!length(deg2_nodes)) {
-        next
-      }
-
-      comp_ids <- as.integer(comp_nodes)
-
-      # Fast path: simple cycle (every vertex degree==2)
-      if (all(deg[comp_nodes] == 2L)) {
-        start_id <- comp_ids[1]
-        path <- integer(0L)
-        current <- start_id
-        prev <- NA_integer_
-        max_steps <- length(comp_ids) + 2L
-        step <- 0L
-        repeat {
-          if (is.na(current)) break
-          step <- step + 1L
-          path <- c(path, current)
-          nbrs <- as.integer(igraph::neighbors(g, current))
-          nbrs <- nbrs[!is.na(nbrs)]
-          next_candidates <- if (is.na(prev)) nbrs else nbrs[nbrs != prev]
-          if (!length(next_candidates) || step >= max_steps) break
-          next_node <- next_candidates[1]
-          prev <- current
-          current <- next_node
-          if (!is.na(current) && current == start_id) break
-        }
-        if (length(path) && path[length(path)] != start_id) {
-          v_seq <- c(path, start_id)
-        } else {
-          v_seq <- path
-        }
-      } else {
-        start_node <- deg2_nodes[1]
-        start_id <- as.integer(start_node)
-        neigh <- igraph::neighbors(g, start_node)
-        if (!length(neigh)) {
-          next
-        }
-        end_node <- neigh[1]
-        end_id <- as.integer(end_node)
-
-        # Remove one edge to break the cycle
-        edge_id <- igraph::get_edge_ids(g, c(start_id, end_id))
-        g_temp <- igraph::delete_edges(g, edge_id)
-
-        sp <- suppressWarnings(
-          igraph::shortest_paths(g_temp,
-                                 from = start_id,
-                                 to   = end_id,
-                                 output = "vpath")
-        )
-        vpath <- sp$vpath[[1]]
-        if (!length(vpath)) {
-          next
-        }
-
-        # Close loop by returning to the start node
-        v_seq <- c(as.integer(vpath), as.integer(start_node))
-      }
-
-      coords <- vertices[v_seq, , drop = FALSE]
-
-      boundaries[[n_bounds]] <- coords
-      boundary_roi_id[n_bounds] <- current_roi
-      boundary_verts[[n_bounds]] <- v_seq
-      n_bounds <- n_bounds + 1L
-    }
-  }
-
-  # Recompute component counts directly from detected loops to ensure consistency
-  if (length(boundary_roi_id)) {
-    roi_components <- tabulate(match(boundary_roi_id, roi_ids),
-                               nbins = length(roi_ids))
-  } else {
-    roi_components <- integer(length(roi_ids))
-  }
-
-  list(
-    boundary = boundaries,
-    boundary_roi_id = boundary_roi_id,
-    roi_components = roi_components,
-    boundary_verts = boundary_verts
-  )
+# Number of connected components of each ROI, joining vertices that share a mesh
+# edge and a label.
+.roi_component_counts <- function(faces, vertex_id, roi_ids) {
+  edges <- rbind(faces[, c(1L, 2L)], faces[, c(2L, 3L)], faces[, c(3L, 1L)])
+  same <- which(vertex_id[edges[, 1L]] == vertex_id[edges[, 2L]])
+  g <- igraph::make_graph(as.vector(t(edges[same, , drop = FALSE])),
+                          n = length(vertex_id), directed = FALSE)
+  first <- !duplicated(igraph::components(g)$membership)
+  tabulate(match(vertex_id[first], roi_ids), nbins = length(roi_ids))
 }
 
 
 #' Find boundaries for a \code{NeuroSurface} object
 #'
 #' @param x A \code{\linkS4class{NeuroSurface}} object whose \code{data} slot
-#'   contains integer ROI labels for each vertex.
+#'   contains integer ROI labels. Every vertex of the geometry needs a label;
+#'   \code{indices} may list the vertices in any order.
 #' @param method Boundary method passed to \code{\link{find_roi_boundaries}}.
 #'   One of \code{"midpoint"} (default, crisp single-width contours),
 #'   \code{"edge_vertices"}, \code{"faces"}, or \code{"smooth"}.
@@ -484,6 +300,8 @@ setMethod(
     if (length(region_ids) != nrow(verts)) {
       stop("Length of x@data must match number of vertices in geometry.")
     }
+    # Labels are stored in the order of `indices`; faces refer to vertex ids.
+    region_ids[x@indices] <- region_ids
 
     if (method != "smooth" && !all(region_ids == as.integer(region_ids))) {
       region_ids <- as.integer(region_ids)

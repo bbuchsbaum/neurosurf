@@ -26,7 +26,6 @@ Imports:
     FNN,
     readr,
     stringr,
-    plyr,
     Rvcg,
     methods,
     gplots,

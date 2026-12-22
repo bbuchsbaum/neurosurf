@@ -4,6 +4,8 @@
 \alias{laplacian}
 \alias{laplacian,SurfaceGeometry,missing,missing-method}
 \alias{laplacian,SurfaceGeometry,missing,numeric-method}
+\alias{laplacian,SurfaceGeometry,logical,missing-method}
+\alias{laplacian,SurfaceGeometry,logical,numeric-method}
 \title{Compute Graph Laplacian}
 \usage{
 laplacian(x, normalized, weights, ...)
@@ -11,6 +13,10 @@ laplacian(x, normalized, weights, ...)
 \S4method{laplacian}{SurfaceGeometry,missing,missing}(x)
 
 \S4method{laplacian}{SurfaceGeometry,missing,numeric}(x, weights)
+
+\S4method{laplacian}{SurfaceGeometry,logical,missing}(x, normalized)
+
+\S4method{laplacian}{SurfaceGeometry,logical,numeric}(x, normalized, weights)
 }
 \arguments{
 \item{x}{Object to compute Laplacian from}
@@ -26,4 +32,17 @@ A sparse Laplacian matrix of class \code{dgCMatrix}
 }
 \description{
 Compute Graph Laplacian
+}
+\details{
+For a \code{SurfaceGeometry}, the Laplacian is \eqn{L = D - A}, where \eqn{A}
+is the (weighted) adjacency matrix of the mesh and \eqn{D} its diagonal matrix
+of row sums. Edges have weight 1 unless \code{weights} supplies one value per
+edge, in the order of \code{igraph::E(graph(x))}. With
+\code{normalized = TRUE} the result is the symmetric normalized Laplacian
+\eqn{I - D^{-1/2} A D^{-1/2}}. \code{normalized} defaults to \code{FALSE}.
+}
+\examples{
+geom <- example_surface_geometry()
+laplacian(geom)
+laplacian(geom, normalized = TRUE)
 }

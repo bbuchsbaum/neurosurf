@@ -24,7 +24,7 @@ test_that("optimized C++ boundary detection produces correct results", {
                                     use_cpp = TRUE,
                                     verbose = FALSE)
 
-  # Test the old R+igraph implementation
+  # `use_cpp` is accepted for compatibility and must not change the result
   result_r <- find_roi_boundaries(vertices, faces, roi,
                                   boundary_method = "edge_vertices",
                                   use_cpp = FALSE,
@@ -68,11 +68,7 @@ test_that("optimized implementation handles edge cases", {
   expect_equal(length(result$boundary), 0)
 })
 
-# Benchmark test (only runs if benchmark package is available)
-test_that("optimized implementation performance (benchmark)", {
-  skip_on_cran()
-  skip_if_not_installed("bench")
-
+test_that("edge_vertices covers every boundary edge of a checkerboard once", {
   # Create a larger test mesh (simple grid)
   n <- 20  # grid size
   vertices <- expand.grid(x = 1:n, y = 1:n)
@@ -103,34 +99,16 @@ test_that("optimized implementation performance (benchmark)", {
     roi[i] <- ((floor(x/5) + floor(y/5)) %% 2) + 1
   }
 
-  # Benchmark
-  cat("\n=== Performance Benchmark ===\n")
-  cat("Mesh size:", nrow(vertices), "vertices,", nrow(faces), "faces\n")
-  cat("Number of ROIs:", length(unique(roi)), "\n\n")
+  res <- find_roi_boundaries(vertices, faces, roi,
+                             boundary_method = "edge_vertices")
 
-  bm <- bench::mark(
-    cpp = find_roi_boundaries(vertices, faces, roi,
-                              boundary_method = "edge_vertices",
-                              use_cpp = TRUE,
-                              verbose = FALSE),
-    r_igraph = find_roi_boundaries(vertices, faces, roi,
-                                    boundary_method = "edge_vertices",
-                                    use_cpp = FALSE,
-                                    verbose = FALSE),
-    iterations = 10,
-    check = FALSE,  # Don't check equality (order may differ)
-    filter_gc = FALSE
-  )
-
-  print(bm)
-
-  # Extract timing
-  cpp_time <- as.numeric(bm$median[1])
-  r_time <- as.numeric(bm$median[2])
-  speedup <- r_time / cpp_time
-
-  cat("\nSpeedup:", round(speedup, 2), "x\n")
-
-  # Optimized version should be faster
-  expect_true(speedup > 1.0)
+  edge_key <- function(a, b) paste(pmin(a, b), pmax(a, b))
+  labs <- matrix(roi[faces], ncol = 3)
+  mixed <- labs[, 1] != labs[, 2] | labs[, 2] != labs[, 3]
+  e <- rbind(faces[mixed, 1:2], faces[mixed, 2:3], faces[mixed, c(3, 1)])
+  e <- e[roi[e[, 1]] == roi[e[, 2]], ]
+  traced <- unlist(lapply(res$boundary_verts,
+                          function(v) edge_key(v[-length(v)], v[-1])))
+  expect_setequal(traced, unique(edge_key(e[, 1], e[, 2])))
+  expect_false(anyDuplicated(traced) > 0)
 })
