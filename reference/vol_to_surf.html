@@ -9,7 +9,7 @@ allowing for different mapping strategies."><link href="../albers.css" rel="styl
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,7 +80,9 @@ allowing for different mapping strategies.</p>
 
 
 <dt id="arg-surf-pial">surf_pial<a class="anchor" aria-label="anchor" href="#arg-surf-pial"></a></dt>
-<dd><p>The pial (outer) surface, typically of class <code>SurfaceGeometry</code>.</p></dd>
+<dd><p>The pial (outer) surface, typically of class <code>SurfaceGeometry</code>.
+It must have the same vertices as <code>surf_wm</code>. Each surface is moved to
+world coordinates by its own <code><a href="surf_to_world-methods.html">surf_to_world</a></code> transform.</p></dd>
 
 
 <dt id="arg-vol">vol<a class="anchor" aria-label="anchor" href="#arg-vol"></a></dt>
@@ -123,13 +125,13 @@ interpolation this includes an out-of-volume, NA, or masked corner; with
 <dt id="arg-sampling">sampling<a class="anchor" aria-label="anchor" href="#arg-sampling"></a></dt>
 <dd><p>How to place sample points relative to the white/pial pair.
 Options are:</p><ul><li><p>"midpoint" (default): original behaviour, samples at the midpoint between white and pial.</p></li>
-<li><p>"thickness": samples along the white→pial line at fractions given by <code>depth</code> or evenly spaced.</p></li>
+<li><p>"thickness": samples along the white-to-pial line at fractions given by <code>depth</code> or evenly spaced.</p></li>
 <li><p>"normal_line": samples along the vertex normal centred on the midpoint, spanning <code>radius</code> in both directions (or using <code>depth</code> offsets).</p></li>
 </ul></dd>
 
 
 <dt id="arg-n-samples">n_samples<a class="anchor" aria-label="anchor" href="#arg-n-samples"></a></dt>
-<dd><p>Number of samples per vertex for <code>sampling != "midpoint"</code> when <code>depth</code> is not supplied.</p></dd>
+<dd><p>Number of samples per vertex for <code>sampling != "midpoint"</code> when <code>depth</code> is not supplied. A single sample is placed at the midpoint.</p></dd>
 
 
 <dt id="arg-depth">depth<a class="anchor" aria-label="anchor" href="#arg-depth"></a></dt>
@@ -137,14 +139,15 @@ Options are:</p><ul><li><p>"midpoint" (default): original behaviour, samples at 
 
 
 <dt id="arg-radius">radius<a class="anchor" aria-label="anchor" href="#arg-radius"></a></dt>
-<dd><p>Radius (in voxel units) for normal-line sampling when
+<dd><p>Radius (in world units, normally mm) for normal-line sampling when
 <code>sampling = "normal_line"</code>; also used as the distance scale when
 interpreting <code>depth</code> offsets for that mode.</p></dd>
 
 
 <dt id="arg-sampler">sampler<a class="anchor" aria-label="anchor" href="#arg-sampler"></a></dt>
 <dd><p>Optional surface sampler object created by <code><a href="surface_sampler.html">surface_sampler()</a></code>.
-When provided, the sampler is reused and other sampling-related arguments are ignored.</p></dd>
+When provided, the sampler is reused and other sampling-related arguments are ignored;
+<code>fun</code>, <code>sigma</code>, <code>fill</code> and <code>surface_smooth_fwhm</code> still apply.</p></dd>
 
 
 <dt id="arg-interpolation">interpolation<a class="anchor" aria-label="anchor" href="#arg-interpolation"></a></dt>
@@ -170,16 +173,28 @@ interpolation across a missing-data or mask boundary.</p></dd>
 
 
 <dt id="arg-surface-smooth-fwhm">surface_smooth_fwhm<a class="anchor" aria-label="anchor" href="#arg-surface-smooth-fwhm"></a></dt>
-<dd><p>Tangential surface smoothing in mm. Zero
-(default) disables smoothing. Positive values apply a topology-local
-Gaussian edge-weighted pass whose spatial weights use surface-coordinate
-millimetres; this is deliberately separate from voxel interpolation and
-cortical-depth aggregation.</p></dd>
+<dd><p>Full width at half maximum, in mm, of Gaussian
+smoothing along the surface, applied after mapping. Zero (default) disables
+it. See the section on surface smoothing.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>NeuroSurface</code> object containing the mapped values.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="surface-smoothing">Surface smoothing<a class="anchor" aria-label="anchor" href="#surface-smoothing"></a></h2>
+
+
+<p>Values are smoothed by heat flow on the <code>surf_wm</code> mesh, in world
+coordinates, for the time that corresponds to a Gaussian of the requested
+FWHM. Distances therefore follow the folded surface rather than cutting
+across sulci. A constant map is unchanged. Vertices that received no value
+are left out of the smoothing, neither contributing to their neighbours nor
+receiving values from them, and are set to <code>fill</code> afterwards.</p>
+<p>The mesh limits how little smoothing can be delivered: use an FWHM of at
+least two mean edge lengths. Below that, the result depends on the local
+triangulation.</p>
     </div>
 
     <div class="section level2">

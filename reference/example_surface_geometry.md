@@ -1,6 +1,9 @@
-# Internal helper: tiny example SurfaceGeometry
+# A tiny example surface
 
-Internal helper: tiny example SurfaceGeometry
+A four-vertex left-hemisphere tetrahedron, small enough for examples and
+tests. See
+[`load_fsaverage_std8`](https://bbuchsbaum.github.io/neurosurf/reference/load_fsaverage_std8.md)
+for a cortical surface.
 
 ## Usage
 
@@ -10,7 +13,7 @@ example_surface_geometry()
 
 ## Value
 
-A `SurfaceGeometry` tetrahedron useful for examples/tests.
+A `SurfaceGeometry` object.
 
 ## Examples
 

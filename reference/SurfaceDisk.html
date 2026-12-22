@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -54,12 +54,13 @@
 
 
 <dl><dt id="arg-surf">surf<a class="anchor" aria-label="anchor" href="#arg-surf"></a></dt>
-<dd><p>a <code>SurfaceGeometry</code> or <code>BrainSurface</code> or <code>BrainSurfaceVector</code></p></dd>
+<dd><p>a <code>SurfaceGeometry</code>, <code>NeuroSurface</code> or
+<code>NeuroSurfaceVector</code></p></dd>
 
 
 <dt id="arg-index">index<a class="anchor" aria-label="anchor" href="#arg-index"></a></dt>
 <dd><p>the index of the central surface node. Must be a numeric
-integer value within <code>1:length(V(surf@graph))</code>.</p></dd>
+integer value within <code>1:length(nodes(surf))</code>.</p></dd>
 
 
 <dt id="arg-radius">radius<a class="anchor" aria-label="anchor" href="#arg-radius"></a></dt>
@@ -68,15 +69,17 @@ positive numeric value.</p></dd>
 
 
 <dt id="arg-max-order">max_order<a class="anchor" aria-label="anchor" href="#arg-max-order"></a></dt>
-<dd><p>maximum number of edges to traverse.
-default is computed based on average edge length.</p></dd>
+<dd><p>optional maximum number of edges between <code>index</code> and a
+vertex of the disk. By default only <code>radius</code> limits the disk.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An <code>ROISurfaceVector</code> if <code>surf</code> is a <code>BrainSurface</code> or
-<code>BrainSurfaceVector</code>, otherwise an <code>ROISurface</code> containing the
-vertices within the specified geodesic radius.</p>
+    <p>For a <code>SurfaceGeometry</code>, an <code>ROISurface</code> containing the
+vertices closer than <code>radius</code> to <code>index</code>, nearest first. For a
+<code>NeuroSurface</code> or <code>NeuroSurfaceVector</code>, an
+<code>ROISurfaceVector</code> with one row per data column and one column per
+vertex of the disk; vertices for which <code>surf</code> has no data are omitted.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -85,6 +88,18 @@ attribute named <code>dist</code> containing numeric weights with no
 <code>NA</code> values.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">geom</span> <span class="op">&lt;-</span> <span class="fu"><a href="example_surface_geometry.html">example_surface_geometry</a></span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">indices</span><span class="op">(</span><span class="fu">SurfaceDisk</span><span class="op">(</span><span class="va">geom</span>, index <span class="op">=</span> <span class="fl">1</span>, radius <span class="op">=</span> <span class="fl">1.2</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1 2 3 4</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">surf</span> <span class="op">&lt;-</span> <span class="fu"><a href="NeuroSurface.html">NeuroSurface</a></span><span class="op">(</span><span class="va">geom</span>, indices <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">4</span>, data <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">30</span>, <span class="fl">40</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">values</span><span class="op">(</span><span class="fu">SurfaceDisk</span><span class="op">(</span><span class="va">surf</span>, index <span class="op">=</span> <span class="fl">1</span>, radius <span class="op">=</span> <span class="fl">1.2</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      [,1] [,2] [,3] [,4]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1,]   10   20   30   40</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

@@ -33,7 +33,7 @@ RandomSurfaceSearchlight(
 - nodeset:
 
   Integer vector, optional subset of surface node indices to use. If
-  supplied, must contain more than one index.
+  supplied, must contain more than one index, without duplicates.
 
 - as_deflist:
 
@@ -54,10 +54,12 @@ An iterator object of class "RandomSurfaceSearchlight".
 ## Details
 
 On each call to `nextElem`, a set of surface nodes is returned. These
-nodes index into the vertices of the `igraph` instance. When
-`as_deflist=TRUE`, the random ordering of centers is fixed when the
-object is created. Use `set.seed` before construction for reproducible
-sequences.
+nodes are vertex indices of `surfgeom`, starting with the center. The
+center is also stored in the attributes `"center"` and `"center.index"`.
+If `nodeset` is supplied, only its members are used, and geodesic paths
+may not leave it. When `as_deflist=TRUE`, the random ordering of centers
+is fixed when the object is created. Use `set.seed` before construction
+for reproducible sequences.
 
 Pass `distance_type` explicitly to both searchlight constructors when
 comparing systematic and random sampling. Geodesic distance follows

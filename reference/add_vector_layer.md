@@ -64,10 +64,10 @@ A modified `"neurosurf_plot"` object.
 ## Examples
 
 ``` r
-# \donttest{
-# Requires FreeSurfer-like surface files
-# sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-# vectors <- matrix(rnorm(163842 * 3), ncol = 3)
-# sp <- add_vector_layer(sp, vectors = vectors)
-# }
+geom <- example_surface_geometry()
+p <- surface_plot(geom)
+# One vector per vertex, pointing away from the origin
+p <- add_vector_layer(p, vectors = coords(geom), color = "blue")
+length(p$vector_layers)
+#> [1] 1
 ```

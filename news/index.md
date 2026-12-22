@@ -1,6 +1,119 @@
 # Changelog
 
-## neurosurf (development version)
+## neurosurf 0.2.0
+
+First CRAN release.
+
+### Results that change
+
+These functions returned wrong values in the cases described. Reanalyse
+any result that depended on them.
+
+- [`smooth()`](https://bbuchsbaum.github.io/neurosurf/reference/smooth-methods.md),
+  `conn_comp()`,
+  [`cluster_threshold()`](https://bbuchsbaum.github.io/neurosurf/reference/cluster_threshold-methods.md),
+  [`findBoundaries()`](https://bbuchsbaum.github.io/neurosurf/reference/findBoundaries-methods.md),
+  `series()` and arithmetic between surface objects match data to
+  vertices by `indices`. They were wrong when a surface covered some
+  vertices, or listed them out of order.
+
+- [`read_surf_data()`](https://bbuchsbaum.github.io/neurosurf/reference/read_surf_data.md)
+  places multi-column data by node index, keeps vertices whose values
+  are zero or missing, and rejects nodes outside the geometry.
+  [`write_surf_data()`](https://bbuchsbaum.github.io/neurosurf/reference/write_surf_data.md)
+  writes one row for each vertex that holds data.
+
+- [`geodesic_distance_matrix()`](https://bbuchsbaum.github.io/neurosurf/reference/geodesic_distance_matrix.md)
+  returns a dense matrix by default, with `Inf` for unreachable pairs;
+  `mode = "sparse"` is an error if any pair is unreachable, instead of
+  reporting zero. Its cache no longer returns the distances of another
+  mesh or weighting.
+
+- `vol_to_surf(surface_smooth_fwhm =)` delivers the requested FWHM, for
+  widths of at least two edge lengths, and works with a sampler. Each
+  surface’s own `surf_to_world` is applied, where the white surface’s
+  was used for both; setting it on only one of the two is an error.
+
+- [`vol_to_surf_sdf()`](https://bbuchsbaum.github.io/neurosurf/reference/vol_to_surf_sdf.md)
+  no longer shifts the alignment when the volume and the distance field
+  have different grids.
+
+- [`SurfaceDisk()`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceDisk.md)
+  returns every vertex within the radius, and searchlights with an
+  unsorted `nodeset` return the right members. Searchlights follow the
+  order of `nodeset` and reject duplicates.
+
+- `parcel_geodesic_centroid(method = "euclidean")` returns the vertex
+  nearest the centre of the parcel.
+
+- Smoothing a geometry updates its edge lengths, so later geodesic
+  distances use the new shape.
+  [`remeshSurface()`](https://bbuchsbaum.github.io/neurosurf/reference/remeshSurface.md)
+  keeps the label and transform.
+
+- `find_roi_boundaries("edge_vertices")` traces every boundary edge,
+  returns open chains as well as loops, and reports which are `closed`.
+  The `use_cpp` argument is ignored. With `"midpoint"`, `roi_components`
+  counts connected components instead of segments. Vertices labelled
+  `NA` belong to no ROI.
+
+- `add_surface_layer(vertices =)` colours the vertices it is given. The
+  anterior view faces anterior, and labelled surfaces use each label’s
+  own colour.
+
+- Two-sided default palettes are centred on zero whatever the limits, so
+  a positive value is never drawn in a negative colour.
+
+- Lateral and medial views refuse a geometry whose hemisphere is not
+  known, and
+  [`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md)
+  refuses one supplied under the wrong name.
+
+### New features
+
+- FreeSurfer binary surfaces (`lh.white`, `lh.pial` and so on) can be
+  read. Their volume geometry, when valid, is available from
+  [`surf_to_world()`](https://bbuchsbaum.github.io/neurosurf/reference/surf_to_world-methods.md).
+
+- NIML datasets may be text or binary in either byte order, with byte,
+  short, int, float or double columns in one or more elements.
+
+- [`updateThreshold()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md),
+  [`updateVertexColors()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  and `surfwidget(vertexColors =)` take effect, and the colour key
+  follows them.
+  [`updateSurfwidgetConfig()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  applies the same updates from Shiny.
+
+- [`laplacian()`](https://bbuchsbaum.github.io/neurosurf/reference/laplacian-methods.md)
+  supports `normalized`,
+  [`SurfaceDisk()`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceDisk.md)
+  accepts data surfaces, and a number may stand on the left of a
+  comparison with a surface.
+
+- [`surface_colorbar_grob()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_colorbar_grob.md)
+  shows `magnitude_opacity`.
+
+### Other changes
+
+- Neighbour searches, smoothing, searchlights and volume sampling are
+  much faster on large meshes. Smoothing 10,242 vertices takes
+  hundredths of a second instead of seconds.
+
+- [`surfwidget()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-methods.md)
+  rejects unknown arguments. Numeric operands of surface arithmetic must
+  be single values or match the data.
+
+- `map_values()` accepts named lists, `[` on a `NeuroSurfaceVector`
+  honours `drop`, and
+  [`view_surface()`](https://bbuchsbaum.github.io/neurosurf/reference/view_surface.md)
+  accepts a camera matrix as `viewpoint`.
+
+- Loading the package leaves an `rgl.useNULL` option you have set alone.
+
+- `plyr` and `stringr` are no longer dependencies.
+
+## neurosurf 0.1.0.9002
 
 ### New features
 

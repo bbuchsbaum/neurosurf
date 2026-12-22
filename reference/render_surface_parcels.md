@@ -91,3 +91,23 @@ A list with `rgba` (a `height` x `width` x 4 raw array with straight
 alpha; transparent where the surface is absent), `labels` (the parcel
 label at each output pixel centre; `NA` off-surface), `camera`, and
 `provenance`.
+
+## See also
+
+[`prepare_surface_parcels()`](https://bbuchsbaum.github.io/neurosurf/reference/prepare_surface_parcels.md),
+[`surface_parcel_style()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_parcel_style.md)
+
+## Examples
+
+``` r
+geom <- load_fsaverage_std8("inflated")$lh
+#> loading /home/runner/work/_temp/Library/neurosurf/extdata/std.8_lh.inflated.asc
+#> loading /home/runner/work/_temp/Library/neurosurf/extdata/std.8_rh.inflated.asc
+parcels <- prepare_surface_parcels(
+  geom, as.integer(cut(coords(geom)[, 2], 4))
+)
+# NA leaves a parcel unfilled
+image <- render_surface_parcels(parcels, values = c(-1, 0, NA, 1),
+                                width = 120, height = 80, antialias = 2)
+plot(as.raster(array(as.integer(image$rgba) / 255, dim(image$rgba))))
+```

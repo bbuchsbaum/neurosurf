@@ -109,3 +109,12 @@ Line specifications are lists with `col` (a colour, or `"darken"` for
 the filled-parcel outline), `alpha` in \[0, 1\], and `radius` (dilation
 in supersampled pixels; 0 is a hairline). Set `alpha = 0` to disable a
 line class.
+
+## Examples
+
+``` r
+style <- surface_parcel_style(fill_line = list(col = "darken", alpha = 0.4),
+                              parcel_line = list(alpha = 0))
+style$fill_line$alpha
+#> [1] 0.4
+```

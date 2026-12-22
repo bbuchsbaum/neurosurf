@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -84,7 +84,10 @@
 
 <dt id="arg-cache">cache<a class="anchor" aria-label="anchor" href="#arg-cache"></a></dt>
 <dd><p>Logical; cache symmetric results when <code>targets</code> is NULL
-or identical to <code>vertices</code>.</p></dd>
+or identical to <code>vertices</code>. Cached results are looked up by the mesh
+edges, their weights, <code>vertices</code> and <code>mode</code>. At most 256 MB is
+kept, dropping the oldest results first; see
+<code><a href="clear_geodesic_cache.html">clear_geodesic_cache</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

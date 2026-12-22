@@ -51,7 +51,8 @@ render_surface_rgba(
 
   A
   [SurfaceGeometry](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceGeometry.md)
-  object.
+  object. Lateral and medial views need its hemisphere to be left or
+  right.
 
 - vertex_values:
 
@@ -99,7 +100,10 @@ render_surface_rgba(
   values. With a positive threshold the palette spans only the
   suprathreshold range: for a two-sided map the first half of the
   colours is the negative ramp and the second half the positive ramp.
-  `NULL` uses a default suited to `tail`.
+  `NULL` uses a default suited to `tail`; the two-sided default is
+  always centred on zero, each half spanning its own side of `limits`.
+  Without a threshold, colours you supply are spread evenly over
+  `limits`.
 
 - limits:
 
@@ -223,3 +227,23 @@ original vertices keep their positions and values, and each new vertex's
 scalar value is clamped to the range of its edge's endpoints, so
 subdivision smooths threshold contours without creating suprathreshold
 regions that linear interpolation would not.
+
+## See also
+
+[`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md)
+for a finished multi-view figure,
+[`surface_panels()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_panels.md)
+to lay panels out,
+[`write_surface_rgba()`](https://bbuchsbaum.github.io/neurosurf/reference/write_surface_rgba.md)
+for PNG.
+
+## Examples
+
+``` r
+geom <- example_surface_geometry()
+panel <- render_surface_rgba(geom, c(-2, 0, 1, 3), camera = "dorsal",
+                             width = 120, height = 100, antialias = 1)
+dim(panel$rgba)
+#> [1] 100 120   4
+surface_panels(panel)
+```

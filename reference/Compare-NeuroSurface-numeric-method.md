@@ -7,17 +7,18 @@ Comparison Operations for NeuroSurface Objects
 ``` r
 # S4 method for class 'NeuroSurface,numeric'
 Compare(e1, e2)
+
+# S4 method for class 'numeric,NeuroSurface'
+Compare(e1, e2)
 ```
 
 ## Arguments
 
-- e1:
+- e1, e2:
 
-  the left operand
-
-- e2:
-
-  the right operand
+  a `NeuroSurface` and a numeric operand, in either order. The numeric
+  operand must have length 1 or one value per element of the surface's
+  data; other lengths are an error.
 
 ## Value
 

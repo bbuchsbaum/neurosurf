@@ -5,8 +5,8 @@ Builds the colour bar that
 draws, as a grid grob, for figures composed by hand from
 [`render_surface_rgba`](https://bbuchsbaum.github.io/neurosurf/reference/render_surface_rgba.md)
 panels. Suprathreshold tails are drawn as separate ramps with the
-threshold gap between them, and an opacity ramp above the threshold is
-shown in the key as it appears on the cortex.
+threshold gap between them, and fading (`alpha_ramp` or
+`magnitude_opacity`) is shown in the key as it appears on the cortex.
 
 ## Usage
 
@@ -19,7 +19,8 @@ surface_colorbar_grob(
   palette = NULL,
   overlay_alpha = 1,
   alpha_ramp = 0,
-  title = NULL
+  title = NULL,
+  magnitude_opacity = NULL
 )
 ```
 
@@ -30,7 +31,8 @@ surface_colorbar_grob(
   A `surface_rgba` panel whose colour scale the key should show, or
   `NULL` to give the scale explicitly.
 
-- limits, threshold, tail, palette, overlay_alpha, alpha_ramp:
+- limits, threshold, tail, palette, overlay_alpha, alpha_ramp,
+  magnitude_opacity:
 
   The colour scale, as for
   [`render_surface_rgba`](https://bbuchsbaum.github.io/neurosurf/reference/render_surface_rgba.md).

@@ -44,9 +44,9 @@ debug_surfwidget(surf)
 #> === JavaScript Debugging ===
 #> 1. Open browser developer tools (F12)
 #> 2. Go to Console tab
-#> 3. Run: neurosurface.setDebug(true)
-#> 4. Reload the page and check console for debug messages
-#> 5. Look for error messages in red
+#> 3. Look for error messages in red
+#> 4. For a log of the viewer's actions, run: surfview.setDebug(true)
+#>    then switch maps or views; reloading the page turns it off
 #> 
 #> === Common Solutions ===
 #> - If widget is blank: Check JavaScript console for errors

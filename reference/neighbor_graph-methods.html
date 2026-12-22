@@ -9,7 +9,7 @@ It allows for flexible definition of neighborhoods based on edge radius and cust
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -132,6 +132,9 @@ It allows for flexible definition of neighborhoods based on edge radius and cust
     <p>The neighborhood graph is constructed by considering edges within the specified radius
 and applying the provided edge weights. This function is particularly useful in
 neuroimaging analyses for defining local connectivity on brain surfaces.</p>
+<p>The result has the same vertices as the surface mesh. Each requested node has
+a directed edge to every node within <code>radius</code>, itself included, with the
+distance stored in the <code>dist</code> edge attribute.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

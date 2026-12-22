@@ -17,3 +17,12 @@ surface_heat_colors(signed = TRUE)
 ## Value
 
 Hexadecimal color anchors, ordered from low to high values.
+
+## Examples
+
+``` r
+range(match(c("#00FFFF", "#FFFF00"), surface_heat_colors()))
+#> [1]   1 256
+length(surface_heat_colors(signed = FALSE))
+#> [1] 128
+```

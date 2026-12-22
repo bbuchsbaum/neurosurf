@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,7 +46,7 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">loadFSSurface</span><span class="op">(</span><span class="va">meta_info</span>, surf_to_world <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">4</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">loadFSSurface</span><span class="op">(</span><span class="va">meta_info</span>, surf_to_world <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -59,9 +59,11 @@
 
 <dt id="arg-surf-to-world">surf_to_world<a class="anchor" aria-label="anchor" href="#arg-surf-to-world"></a></dt>
 <dd><p>Optional 4x4 affine transformation matrix from surface (tkr-RAS)
-coordinates to world (scanner RAS) coordinates. Defaults to identity. For proper
-alignment with volumes, this transform can be computed from FreeSurfer's vox2ras-tkr
-matrix (available in orig.mgz or via mri_info –vox2ras-tkr).</p></dd>
+coordinates to world (scanner RAS) coordinates. If <code>NULL</code> (the default),
+a binary surface uses the volume geometry recorded in the file, when it has
+one, and any other surface uses the identity. ASCII surfaces do not record
+it; their transform can be computed from the source volume (see
+<code>mri_info --vox2ras-tkr</code> and <code>--vox2ras</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">

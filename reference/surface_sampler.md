@@ -49,8 +49,8 @@ surface_sampler(
   - "midpoint" (default): original behaviour, samples at the midpoint
     between white and pial.
 
-  - "thickness": samples along the white→pial line at fractions given by
-    `depth` or evenly spaced.
+  - "thickness": samples along the white-to-pial line at fractions given
+    by `depth` or evenly spaced.
 
   - "normal_line": samples along the vertex normal centred on the
     midpoint, spanning `radius` in both directions (or using `depth`
@@ -59,7 +59,7 @@ surface_sampler(
 - n_samples:
 
   Number of samples per vertex for `sampling != "midpoint"` when `depth`
-  is not supplied.
+  is not supplied. A single sample is placed at the midpoint.
 
 - depth:
 
@@ -69,7 +69,7 @@ surface_sampler(
 
 - radius:
 
-  Radius (in voxel units) for normal-line sampling when
+  Radius (in world units, normally mm) for normal-line sampling when
   `sampling = "normal_line"`; also used as the distance scale when
   interpreting `depth` offsets for that mode.
 

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,7 +89,9 @@ one-tailed threshold or <code>c(lower, Inf)</code> for a negative one.</p></dd>
 <li><p>Creating a subgraph of the surface mesh containing only the vertices that pass the threshold.</p></li>
 <li><p>Identifying connected components in this subgraph.</p></li>
 <li><p>Assigning component indices and sizes to the original vertices.</p></li>
-</ol><p>Vertices that do not pass the threshold are assigned a value of 0 in both output surfaces.</p>
+</ol><p>Vertices that do not pass the threshold are assigned a value of 0 in both output surfaces.
+A missing value never passes. Vertices without data (those not listed in
+<code>indices(x)</code>) belong to no component and do not connect their neighbours.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

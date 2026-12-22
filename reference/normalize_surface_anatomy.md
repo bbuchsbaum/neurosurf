@@ -44,3 +44,12 @@ normalize_surface_anatomy(
 ## Value
 
 A numeric vector in \[-0.5, 0.5\]. Constant metrics remain neutral.
+
+## Examples
+
+``` r
+normalize_surface_anatomy(c(-2, -1, 0, 1, 2))
+#> [1] -0.50 -0.25  0.00  0.25  0.50
+normalize_surface_anatomy(c(-2, -1, 0, 1, 2), "binary", midpoint = 0)
+#> [1] -0.5 -0.5  0.0  0.5  0.5
+```

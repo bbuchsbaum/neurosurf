@@ -104,17 +104,13 @@ set.seed(1)
 vals <- rnorm(nrow(coords(geom)))
 ns <- smooth(NeuroSurface(geom, indices = seq_along(vals), data = vals))
 
-out <- tempfile(fileext = ".png")
-if (interactive()) {
-  surface_montage(
-    list(
-      ns,
-      list(ns, thresh = c(-0.5, 0.5)),
-      list(ns, thresh = c(-1, 1))
-    ),
-    cmap = grDevices::rainbow(100), irange = c(-2, 2),
-    ncol = 3, file = out
-  )
-}
+# One combined scene, drawn on a NULL device outside interactive sessions
+null_device <- options(rgl.useNULL = !interactive())
+surface_montage(
+  list(ns, list(ns, thresh = c(-0.5, 0.5)), list(ns, thresh = c(-1, 1))),
+  irange = c(-2, 2), ncol = 3
+)
+rgl::close3d()
+options(null_device)
 # }
 ```

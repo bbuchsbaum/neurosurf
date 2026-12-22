@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -87,6 +87,26 @@ file. Neither mode requires a runtime network connection.</p>
     <div class="dont-index"><p><code><a href="surface_scene.html">surface_scene</a></code>, <code><a href="surfwidget-methods.html">surfwidget</a></code></p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">scene</span> <span class="op">&lt;-</span> <span class="fu"><a href="surface_scene.html">surface_scene</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="example_surface_geometry.html">example_surface_geometry</a></span><span class="op">(</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  layers <span class="op">=</span> <span class="fu"><a href="surface_layer.html">surface_layer</a></span><span class="op">(</span><span class="st">"statistic"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  id <span class="op">=</span> <span class="st">"example"</span>,</span></span>
+<span class="r-in"><span>  fallback <span class="op">=</span> <span class="st">"Statistic on a small example surface."</span>,</span></span>
+<span class="r-in"><span>  alt_text <span class="op">=</span> <span class="st">"Example surface coloured by statistic."</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">folder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"report"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu">write_surface_scene</span><span class="op">(</span><span class="va">scene</span>, <span class="va">folder</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files</a></span><span class="op">(</span><span class="va">folder</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "index.html"                                                                          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2] "sha256-b5937925684b86e18b1fd893484c3ac72d09f271bf9191658c715ba8c5e0836f.values.bin"  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3] "sha256-c41861748509cec7903cf9025b773179349bc8ca13aebccaba898d76c46b12af.vertices.bin"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [4] "sha256-d208dd4e199c9a16be7742848a5c7f59c53841fc75efe420d77ec251603b26ae.faces.bin"   </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "surfview.embed.iife.js"                                                              </span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">folder</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

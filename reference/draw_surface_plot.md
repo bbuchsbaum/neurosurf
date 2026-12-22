@@ -55,10 +55,10 @@ the grob itself.
 ## Examples
 
 ``` r
-# \donttest{
-# Requires FreeSurfer-like surface files
-# sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-# g <- draw_surface_plot(sp)
-# grid::grid.draw(g)
-# }
+geom <- example_surface_geometry()
+p <- add_surface_layer(surface_plot(geom, views = "lateral"), 1:4)
+# Rendering needs an OpenGL window
+if (interactive()) {
+  grid::grid.draw(draw_surface_plot(p))
+}
 ```

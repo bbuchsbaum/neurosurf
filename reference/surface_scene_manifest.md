@@ -26,3 +26,17 @@ surface_scene_manifest(scene, asset_mode = scene@asset_mode, asset_dir = NULL)
 
 A JSON-compatible named list. Directory mode also writes canonical
 content-addressed assets to `asset_dir`.
+
+## Examples
+
+``` r
+scene <- surface_scene(
+  example_surface_geometry(),
+  layers = surface_layer("statistic", c(-2, -1, 1, 2)),
+  fallback = "Statistic on a small example surface.",
+  alt_text = "Example surface coloured by statistic."
+)
+names(surface_scene_manifest(scene))
+#> [1] "schemaVersion" "id"            "assets"        "geometries"   
+#> [5] "layers"        "selectedLayer"
+```

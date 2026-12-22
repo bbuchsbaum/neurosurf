@@ -35,3 +35,14 @@ The normalized path, invisibly.
 [`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md),
 [`write_surface_rgba()`](https://bbuchsbaum.github.io/neurosurf/reference/write_surface_rgba.md)
 for single panels.
+
+## Examples
+
+``` r
+geom <- example_surface_geometry()
+fig <- surface_figure(lh = geom, values = c(-2, -1, 1, 2),
+                      views = "lateral", panel_width = 120,
+                      panel_height = 90, antialias = 1)
+file <- write_surface_figure(fig, tempfile(fileext = ".png"))
+unlink(file)
+```

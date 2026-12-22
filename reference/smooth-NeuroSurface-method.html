@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,9 +74,11 @@
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The smoothing process involves averaging the data values within a geodesic
 neighbourhood of each vertex.  For every vertex the function uses
-<code><a href="find_all_neighbors.html">find_all_neighbors</a></code> to locate all vertices within the radius
+the same search as <code><a href="find_all_neighbors.html">find_all_neighbors</a></code> to locate all vertices within the radius
 specified by <code>sigma</code>.  The smoothed value is the mean of the vertex's own
-value and those of its neighbours.  Increasing <code>sigma</code> results in
+value and those of its neighbours.  If <code>x</code> has data for only some of the
+surface vertices, the average is over the neighbours that have data.  A
+missing value at any of them gives a missing result.  Increasing <code>sigma</code> results in
 broader smoothing because more neighbours are included in the average.</p>
 <p>The smoothing is particularly useful when working with noisy data or when a smoother representation of the underlying signal is desired. It is commonly applied in neuroimaging to enhance visualization or prepare data for further analysis.</p>
     </div>

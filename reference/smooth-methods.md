@@ -103,7 +103,7 @@ smooth(
 ## Value
 
 The function returns the smoothed `SurfaceGeometry` object with the
-updated mesh.
+updated mesh and matching edge lengths.
 
 ## Details
 

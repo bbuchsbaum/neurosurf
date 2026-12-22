@@ -28,3 +28,8 @@ Compare(e1, e2)
 ## Value
 
 NeuroSurfaceVector object with comparison results
+
+## Details
+
+A numeric operand must have length 1, one value per vertex (applied to
+every column), or one value per element of the data matrix.

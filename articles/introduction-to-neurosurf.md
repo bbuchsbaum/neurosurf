@@ -222,9 +222,9 @@ show(lh_surf_loaded)
 #>   Vertices w/ Data:500
 #> 
 #>   Data Summary: 
-#>   Min:    -2.716
-#>   Median:-0.01771
-#>   Mean:  0.006245
+#>   Min:    -2.875
+#>   Median:-0.06151
+#>   Mean:  -0.01223
 #>   Max:    3.266
 
 # Values loaded, and how many are non-zero (500, the sample size)

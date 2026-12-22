@@ -195,6 +195,9 @@ add_surface_layer(
 
   One of `"both"`, `"left"`, or `"right"`, indicating which hemispheres
   the supplied `data` apply to when a single numeric vector is given.
+  For one hemisphere, `data` holds that hemisphere's values, the values
+  at `vertices`, or a vector covering both hemispheres from which its
+  part is taken.
 
 ## Value
 
@@ -203,9 +206,12 @@ A modified `"neurosurf_plot"` object.
 ## Examples
 
 ``` r
-# \donttest{
-# Requires FreeSurfer-like surface files
-# sp <- surface_plot(left = "lh.pial", right = "rh.pial")
-# sp <- add_surface_layer(sp, data = rnorm(163842))
-# }
+geom <- example_surface_geometry()
+p <- surface_plot(geom)
+p <- add_surface_layer(p, data = c(-2, -1, 1, 2), thresh = 1.5,
+                       color_range = c(-2, 2))
+# Values at some vertices only; the rest are filled in
+p <- add_surface_layer(p, data = c(1, 3), vertices = c(2, 4), hemi = "left")
+p$layers[[2]]$data$left
+#> [1] 2.000001 1.000000 2.000001 3.000000
 ```

@@ -15,7 +15,7 @@ CIFTI image."><link href="../albers.css" rel="stylesheet"><script>window.albersd
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -104,10 +104,14 @@ To install it, run
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu">neuroim2</span><span class="fu">::</span><span class="fu">read_cifti</span><span class="op">(</span><span class="st">"contrast.dscalar.nii"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">left_values</span> <span class="op">&lt;-</span> <span class="fu">as_surface_vector</span><span class="op">(</span><span class="va">x</span>, <span class="st">"left"</span>, <span class="va">left_mesh</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Replace these with your own CIFTI file and the matching left-cortex mesh.</span></span></span>
+<span class="r-in"><span><span class="va">cifti_file</span> <span class="op">&lt;-</span> <span class="st">"contrast.dscalar.nii"</span></span></span>
+<span class="r-in"><span><span class="va">mesh_file</span> <span class="op">&lt;-</span> <span class="st">"sub-01_hemi-L_midthickness.surf.gii"</span></span></span>
+<span class="r-in"><span><span class="va">has_reader</span> <span class="op">&lt;-</span> <span class="st">"surface_values"</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/ns-reflect.html" class="external-link">getNamespaceExports</a></span><span class="op">(</span><span class="st">"neuroim2"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="va">has_reader</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">cifti_file</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/files.html" class="external-link">file.exists</a></span><span class="op">(</span><span class="va">mesh_file</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-reflect.html" class="external-link">getExportedValue</a></span><span class="op">(</span><span class="st">"neuroim2"</span>, <span class="st">"read_cifti"</span><span class="op">)</span><span class="op">(</span><span class="va">cifti_file</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="va">left_values</span> <span class="op">&lt;-</span> <span class="fu">as_surface_vector</span><span class="op">(</span><span class="va">x</span>, <span class="st">"left"</span>, <span class="fu"><a href="read_surf_geometry.html">read_surf_geometry</a></span><span class="op">(</span><span class="va">mesh_file</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

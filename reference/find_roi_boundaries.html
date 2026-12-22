@@ -13,7 +13,7 @@ for use with neurosurf objects."><link href="../albers.css" rel="stylesheet"><sc
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,7 +80,10 @@ for use with neurosurf objects.</p>
 
 
 <dt id="arg-vertex-id">vertex_id<a class="anchor" aria-label="anchor" href="#arg-vertex-id"></a></dt>
-<dd><p>Integer vector of ROI labels for each vertex (length \(n\)).</p></dd>
+<dd><p>Integer vector of ROI labels for each vertex (length \(n\)).
+Vertices labelled <code>NA</code> belong to no ROI: borders with them are found,
+but they have no boundary or component count of their own. A <code>"midpoint"</code>
+segment lying on the unlabelled side has <code>boundary_roi_id</code> <code>NA</code>.</p></dd>
 
 
 <dt id="arg-boundary-method">boundary_method<a class="anchor" aria-label="anchor" href="#arg-boundary-method"></a></dt>
@@ -93,8 +96,8 @@ for use with neurosurf objects.</p>
 
 
 <dt id="arg-use-cpp">use_cpp<a class="anchor" aria-label="anchor" href="#arg-use-cpp"></a></dt>
-<dd><p>Logical; if <code>TRUE</code>, use optimized C++ implementation
-(applies to <code>"edge_vertices"</code> only).</p></dd>
+<dd><p>Ignored. The separate R implementation has been removed; the
+argument is kept so that existing calls keep working.</p></dd>
 
 
 <dt id="arg-boundary-smooth">boundary_smooth<a class="anchor" aria-label="anchor" href="#arg-boundary-smooth"></a></dt>
@@ -115,21 +118,27 @@ for <code>"smooth"</code>. Zero reproduces midpoint segment geometry.</p></dd>
 <code>nrow(faces)</code> indicating boundary faces.
 For <code>"midpoint"</code>: list of \(2 \times 3\) coordinate matrices, one
 per contour segment.
-For <code>"edge_vertices"</code>: list of coordinate matrices (\(k \times 3\))
-giving boundary polygons for each connected ROI component.</p></dd>
+For <code>"edge_vertices"</code>: list of coordinate matrices (\(k \times 3\)),
+one per boundary path. Closed loops repeat their first point.</p></dd>
 
 <dt><code>boundary_roi_id</code></dt>
 <dd><p>Integer vector giving the ROI id associated
-with each boundary polygon (empty for <code>"faces"</code>).</p></dd>
+with each boundary path (empty for <code>"faces"</code>).</p></dd>
 
 <dt><code>roi_components</code></dt>
-<dd><p>Integer vector giving the number of connected
-components for each ROI (indexed parallel to <code>sort(unique(vertex_id))</code>).</p></dd>
+<dd><p>Integer vector parallel to
+<code>sort(unique(vertex_id))</code>. For <code>"midpoint"</code>: the number of
+connected components of each ROI on the mesh. For <code>"edge_vertices"</code>:
+the number of boundary paths of each ROI.</p></dd>
 
 <dt><code>boundary_verts</code></dt>
 <dd><p>For <code>"edge_vertices"</code>: list of integer
-vectors giving the vertex ids used for each boundary polygon; <code>NULL</code>
+vectors giving the vertex ids used for each boundary path; <code>NULL</code>
 for <code>"faces"</code>.</p></dd>
+
+<dt><code>closed</code></dt>
+<dd><p>For <code>"edge_vertices"</code>: logical vector, <code>TRUE</code>
+for closed loops and <code>FALSE</code> for open chains.</p></dd>
 
 
 </dl><p>For <code>"smooth"</code>, <code>boundary</code> contains ordered polylines (closed
@@ -158,9 +167,12 @@ partition guided by smoothed memberships. Original vertex labels and
 mesh-edge parcel adjacency are preserved, including small parcels.</p></li>
 <li><p><code>"faces"</code>: returns a logical vector indicating which faces lie
 on a boundary between ROIs.</p></li>
-<li><p><code>"edge_vertices"</code>: returns boundary polygons traced through
-mesh vertices. Borders are traced along vertices on both sides of a
-boundary, which can read as a thicker double line on coarse meshes.</p></li>
+<li><p><code>"edge_vertices"</code>: returns boundary paths traced through mesh
+vertices, using every boundary edge once. Paths are closed loops except
+where a boundary dead-ends, at the rim of an open mesh or along a
+one-vertex-wide spur; those are open chains. Borders are traced along
+vertices on both sides of a boundary, which can read as a thicker double
+line on coarse meshes.</p></li>
 </ul><p>The smooth mode uses distinct one-ring neighbours and a lazy mean
 with weight 0.5. It places crossings using nonnegative endpoint label
 margins, falling back to a midpoint when neither endpoint supports its

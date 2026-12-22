@@ -13,7 +13,7 @@ for distance along the mesh."><link href="../albers.css" rel="stylesheet"><scrip
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,7 +80,7 @@ Must be a positive, length-one value.</p></dd>
 
 <dt id="arg-nodeset">nodeset<a class="anchor" aria-label="anchor" href="#arg-nodeset"></a></dt>
 <dd><p>Integer vector, optional subset of surface node indices to use.
-If provided, the vector must contain at least one node index.</p></dd>
+If provided, it must contain more than one index, without duplicates.</p></dd>
 
 
 <dt id="arg-distance-type">distance_type<a class="anchor" aria-label="anchor" href="#arg-distance-type"></a></dt>
@@ -102,7 +102,9 @@ differs from <code><a href="neighbor_graph-methods.html">neighbor_graph()</a></c
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Create a systematic Searchlight iterator for a surface mesh.</p>
 <p>This function creates a systematic searchlight iterator, which visits each node
-of the surface mesh in order. The searchlight region for each node is defined
+of the surface mesh in order, or the members of <code>nodeset</code> in the order
+given. If <code>nodeset</code> is supplied, searchlights contain only its members,
+and geodesic paths may not leave it. The searchlight region for each node is defined
 by the specified radius and distance metric.
 The Euclidean default is retained for compatibility with existing analyses.
 Pass <code>distance_type</code> explicitly to this function and

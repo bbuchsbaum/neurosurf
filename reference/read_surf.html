@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -86,8 +86,21 @@ or <code><a href="NeuroSurfaceVector-class.html">NeuroSurfaceVector</a></code></
     <p>The function supports reading surface data from various formats including:</p><ul><li><p>Freesurfer ASCII (.asc)</p></li>
 <li><p>Freesurfer binary</p></li>
 <li><p>GIFTI (.gii)</p></li>
-<li><p>NIML Surface Dataset (.niml.dset)</p></li>
-</ul><p>The format is determined automatically from the file extension.</p>
+<li><p>AFNI 1D dataset (.1D.dset)</p></li>
+<li><p>NIML Surface Dataset (.niml.dset), as text or as little- or
+big-endian binary</p></li>
+</ul><p>The format is determined automatically from the file extension. A file with
+none of these extensions, such as <code>lh.white</code>, is read as a FreeSurfer
+binary triangle surface.</p>
+<p>FreeSurfer binary surfaces keep the coordinates stored in the file, which are
+relative to the centre of the source volume. When the file records that
+volume's geometry, the transform to scanner RAS is stored in
+<code><a href="surf_to_world-methods.html">surf_to_world</a></code>, and <code><a href="vol_to_surf.html">vol_to_surf</a></code> applies it.
+Otherwise the transform is the identity.</p>
+<p>When data are loaded, <code>indices()</code> of the result lists every vertex
+present in the data file, including vertices whose value is zero or missing.
+In a <code>NeuroSurfaceVector</code>, the rows of vertices absent from the file
+are zero.</p>
     </div>
 
     <div class="section level2">

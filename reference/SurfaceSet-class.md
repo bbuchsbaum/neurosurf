@@ -11,6 +11,9 @@ choice.
 geometry(x)
 
 # S4 method for class 'SurfaceSet'
+coords(x)
+
+# S4 method for class 'SurfaceSet'
 vertices(x, ...)
 
 # S4 method for class 'SurfaceSet'

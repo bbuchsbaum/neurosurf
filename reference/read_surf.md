@@ -54,9 +54,28 @@ including:
 
 - GIFTI (.gii)
 
-- NIML Surface Dataset (.niml.dset)
+- AFNI 1D dataset (.1D.dset)
 
-The format is determined automatically from the file extension.
+- NIML Surface Dataset (.niml.dset), as text or as little- or big-endian
+  binary
+
+The format is determined automatically from the file extension. A file
+with none of these extensions, such as `lh.white`, is read as a
+FreeSurfer binary triangle surface.
+
+FreeSurfer binary surfaces keep the coordinates stored in the file,
+which are relative to the centre of the source volume. When the file
+records that volume's geometry, the transform to scanner RAS is stored
+in
+[`surf_to_world`](https://bbuchsbaum.github.io/neurosurf/reference/surf_to_world-methods.md),
+and
+[`vol_to_surf`](https://bbuchsbaum.github.io/neurosurf/reference/vol_to_surf.md)
+applies it. Otherwise the transform is the identity.
+
+When data are loaded, `indices()` of the result lists every vertex
+present in the data file, including vertices whose value is zero or
+missing. In a `NeuroSurfaceVector`, the rows of vertices absent from the
+file are zero.
 
 ## Examples
 

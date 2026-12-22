@@ -20,7 +20,7 @@ compute_hull_world_cpp(vol, dims, grid2world, thresh, n_points, mask)
 
 - grid2world:
 
-  4x4 matrix mapping voxel indices to world coords
+  4x4 matrix mapping 0-based voxel indices to world coords
 
 - thresh:
 

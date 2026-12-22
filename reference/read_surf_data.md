@@ -43,6 +43,6 @@ or
 # \donttest{
 # Load geometry and surface data file
 # geom <- read_surf_geometry("lh.white")
-# surf_data <- read_surf_data(geom, "lh.thickness")
+# surf_data <- read_surf_data(geom, "lh.thickness.1D.dset")
 # }
 ```

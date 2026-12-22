@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -95,9 +95,14 @@
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The function supports three distance metrics: Euclidean, geodesic, and spherical.
-For spherical distances, the surface is assumed to be a sphere.
-The internal k-nearest-neighbor search is capped at <code>vcount(g) - 1</code> to avoid
-requesting more neighbors than exist in the graph.</p>
+Every node closer than <code>radius</code> is returned: the node itself first, then
+its neighbors in order of increasing distance. The cost depends on the number
+of <code>nodes</code> requested and the size of their neighborhoods, not on the size
+of the mesh. <code>edgeWeights</code> are used by the geodesic metric only and must
+be non-negative.</p>
+<p>For spherical distances, the surface is assumed to be a sphere. Its center is
+taken to be the origin, or is estimated from the vertices if they are not
+centered there.</p>
     </div>
 
     <div class="section level2">
@@ -125,11 +130,11 @@ requesting more neighbors than exist in the graph.</p>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">neighbors</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      i   j d</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1,] 1   1 0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 1  55 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [2,] 1  13 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [3,] 1  27 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [4,] 1 125 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [5,] 1  13 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [6,] 1  90 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [4,] 1  55 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5,] 1  90 1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [6,] 1 125 1</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

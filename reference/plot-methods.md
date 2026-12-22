@@ -37,8 +37,6 @@ plot(
   x,
   cmap = x@cols,
   vert_clrs = NULL,
-  irange = range(x@data, na.rm = TRUE),
-  thresh = c(0, 0),
   alpha = 1,
   specular = "black",
   bgcol = NULL,
@@ -91,8 +89,9 @@ plot(x, alpha = 1, specular = "black", bgcol = NULL, ...)
   An optional numeric vector of length 2, `c(lower, upper)`. Values
   *inside* this band are not coloured, so the base colour shows through.
   With a base colour, opacity ramps up over a short band past each limit
-  (a quarter of the larger limit's magnitude) so cluster edges fade
-  smoothly. Defaults to NULL (no thresholding).
+  (a quarter of the larger finite limit's magnitude) so cluster edges
+  fade smoothly. Use an infinite limit for a one-sided threshold, e.g.
+  `c(-Inf, 2)`. Defaults to NULL (no thresholding).
 
 - alpha:
 
@@ -114,7 +113,7 @@ plot(x, alpha = 1, specular = "black", bgcol = NULL, ...)
   `NULL`, shades the surface by its curvature (sulci dark, gyri light)
   with
   [`curv_cols_smooth`](https://bbuchsbaum.github.io/neurosurf/reference/curv_cols_smooth.md);
-  use `NA` for no base colour.
+  use `NA` for no base colour, which leaves uncoloured vertices white.
 
 - ...:
 

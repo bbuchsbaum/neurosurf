@@ -120,7 +120,12 @@ surfwidget(x, width = NULL, height = NULL, config = list(), ...)
 
 - vertexColors:
 
-  Optional. Vector of colors for each vertex.
+  Optional explicit colours, shown in place of the data colouring: one
+  colour, or one per vertex of the geometry (for a `NeuroSurface`
+  defined on a subset of vertices, also one per data value). `NA` leaves
+  the anatomy showing. See
+  [`updateVertexColors`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  for how they combine with later updates.
 
 - alpha:
 
@@ -213,6 +218,9 @@ behavior and enables the compact map, anatomical-view, reset, and PNG
 controls. Set these fields on
 [`surface_scene`](https://bbuchsbaum.github.io/neurosurf/reference/surface_scene.md)
 for an explicit scene.
+
+An argument that the method for `x` does not use is an error, so a
+misspelled option cannot be silently dropped.
 
 ## See also
 

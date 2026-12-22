@@ -37,7 +37,11 @@ vol_to_surf(
 
 - surf_pial:
 
-  The pial (outer) surface, typically of class `SurfaceGeometry`.
+  The pial (outer) surface, typically of class `SurfaceGeometry`. It
+  must have the same vertices as `surf_wm`. Each surface is moved to
+  world coordinates by its own
+  [`surf_to_world`](https://bbuchsbaum.github.io/neurosurf/reference/surf_to_world-methods.md)
+  transform.
 
 - vol:
 
@@ -89,8 +93,8 @@ vol_to_surf(
   - "midpoint" (default): original behaviour, samples at the midpoint
     between white and pial.
 
-  - "thickness": samples along the white→pial line at fractions given by
-    `depth` or evenly spaced.
+  - "thickness": samples along the white-to-pial line at fractions given
+    by `depth` or evenly spaced.
 
   - "normal_line": samples along the vertex normal centred on the
     midpoint, spanning `radius` in both directions (or using `depth`
@@ -99,7 +103,7 @@ vol_to_surf(
 - n_samples:
 
   Number of samples per vertex for `sampling != "midpoint"` when `depth`
-  is not supplied.
+  is not supplied. A single sample is placed at the midpoint.
 
 - depth:
 
@@ -109,7 +113,7 @@ vol_to_surf(
 
 - radius:
 
-  Radius (in voxel units) for normal-line sampling when
+  Radius (in world units, normally mm) for normal-line sampling when
   `sampling = "normal_line"`; also used as the distance scale when
   interpreting `depth` offsets for that mode.
 
@@ -118,7 +122,8 @@ vol_to_surf(
   Optional surface sampler object created by
   [`surface_sampler()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_sampler.md).
   When provided, the sampler is reused and other sampling-related
-  arguments are ignored.
+  arguments are ignored; `fun`, `sigma`, `fill` and
+  `surface_smooth_fwhm` still apply.
 
 - interpolation:
 
@@ -144,15 +149,27 @@ vol_to_surf(
 
 - surface_smooth_fwhm:
 
-  Tangential surface smoothing in mm. Zero (default) disables smoothing.
-  Positive values apply a topology-local Gaussian edge-weighted pass
-  whose spatial weights use surface-coordinate millimetres; this is
-  deliberately separate from voxel interpolation and cortical-depth
-  aggregation.
+  Full width at half maximum, in mm, of Gaussian smoothing along the
+  surface, applied after mapping. Zero (default) disables it. See the
+  section on surface smoothing.
 
 ## Value
 
 A `NeuroSurface` object containing the mapped values.
+
+## Surface smoothing
+
+Values are smoothed by heat flow on the `surf_wm` mesh, in world
+coordinates, for the time that corresponds to a Gaussian of the
+requested FWHM. Distances therefore follow the folded surface rather
+than cutting across sulci. A constant map is unchanged. Vertices that
+received no value are left out of the smoothing, neither contributing to
+their neighbours nor receiving values from them, and are set to `fill`
+afterwards.
+
+The mesh limits how little smoothing can be delivered: use an FWHM of at
+least two mean edge lengths. Below that, the result depends on the local
+triangulation.
 
 ## Examples
 

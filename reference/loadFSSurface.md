@@ -5,7 +5,7 @@ load Freesurfer ascii surface
 ## Usage
 
 ``` r
-loadFSSurface(meta_info, surf_to_world = diag(4))
+loadFSSurface(meta_info, surf_to_world = NULL)
 ```
 
 ## Arguments
@@ -17,10 +17,11 @@ loadFSSurface(meta_info, surf_to_world = diag(4))
 - surf_to_world:
 
   Optional 4x4 affine transformation matrix from surface (tkr-RAS)
-  coordinates to world (scanner RAS) coordinates. Defaults to identity.
-  For proper alignment with volumes, this transform can be computed from
-  FreeSurfer's vox2ras-tkr matrix (available in orig.mgz or via mri_info
-  –vox2ras-tkr).
+  coordinates to world (scanner RAS) coordinates. If `NULL` (the
+  default), a binary surface uses the volume geometry recorded in the
+  file, when it has one, and any other surface uses the identity. ASCII
+  surfaces do not record it; their transform can be computed from the
+  source volume (see `mri_info --vox2ras-tkr` and `--vox2ras`).
 
 ## Value
 

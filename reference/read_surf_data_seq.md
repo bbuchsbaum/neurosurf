@@ -34,4 +34,8 @@ read_surf_data_seq(leftGeometry, rightGeometry, leftDataNames, rightDataNames)
 
 ## Value
 
-A list of `BilatNeuroSurfaceVector` objects, one per pair of data files
+A
+[`BilatNeuroSurfaceVector`](https://bbuchsbaum.github.io/neurosurf/reference/BilatNeuroSurfaceVector-class.md)
+whose columns are the columns of the data files, in the order given. A
+vertex that is present in only some of a hemisphere's files is `NA` in
+the columns of the others.

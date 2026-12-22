@@ -42,7 +42,8 @@ surface_layer(
 
 - colormap:
 
-  A surfview colormap name or a character vector of colors.
+  A surfview colormap name or a character vector of colors, which are
+  blended evenly from the lower to the upper limit.
 
 - limits:
 

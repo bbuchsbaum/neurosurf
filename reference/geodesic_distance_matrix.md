@@ -10,7 +10,7 @@ geodesic_distance_matrix(
   vertices = NULL,
   targets = NULL,
   weights = NULL,
-  mode = c("sparse", "dense"),
+  mode = c("dense", "sparse"),
   chunk_size = 2000,
   cache = TRUE,
   cache_key = NULL,
@@ -40,7 +40,8 @@ geodesic_distance_matrix(
 
 - mode:
 
-  Output mode: `"sparse"` (default, `dgCMatrix`) or `"dense"`.
+  Output mode: `"dense"` (default, a base matrix) or `"sparse"`
+  (`dgCMatrix`).
 
 - chunk_size:
 
@@ -49,11 +50,15 @@ geodesic_distance_matrix(
 - cache:
 
   Logical; cache symmetric results when `targets` is NULL or identical
-  to `vertices`.
+  to `vertices`. Cached results are looked up by the mesh edges, their
+  weights, `vertices` and `mode`. At most 256 MB is kept, dropping the
+  oldest results first; see
+  [`clear_geodesic_cache`](https://bbuchsbaum.github.io/neurosurf/reference/clear_geodesic_cache.md).
 
 - cache_key:
 
-  Optional manual cache key.
+  Optional label added to the cache lookup, to keep otherwise identical
+  queries apart.
 
 - algorithm:
 
@@ -61,8 +66,16 @@ geodesic_distance_matrix(
 
 ## Value
 
-A distance matrix (sparse or dense) of size
+A distance matrix (dense or sparse) of size
 `length(vertices) x length(targets)`.
+
+## Details
+
+Pairs with no connecting path have distance `Inf`. A sparse matrix would
+read as 0 there, so `mode = "sparse"` is an error if any requested pair
+is unreachable. Every pair is stored in either mode: sparse output is a
+class for downstream code that needs it, and takes more memory than
+dense output, not less.
 
 ## Examples
 

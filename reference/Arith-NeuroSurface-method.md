@@ -31,3 +31,8 @@ Arith(e1, e2)
 ## Value
 
 NeuroSurface object with arithmetic operation results
+
+## Details
+
+A numeric operand must have length 1 or one value per element of the
+surface's data; other lengths are an error.

@@ -41,7 +41,10 @@ parcel_geodesic_distance_matrix(
 - cache:
 
   Logical; cache symmetric results when `targets` is NULL or identical
-  to `vertices`.
+  to `vertices`. Cached results are looked up by the mesh edges, their
+  weights, `vertices` and `mode`. At most 256 MB is kept, dropping the
+  oldest results first; see
+  [`clear_geodesic_cache`](https://bbuchsbaum.github.io/neurosurf/reference/clear_geodesic_cache.md).
 
 ## Value
 

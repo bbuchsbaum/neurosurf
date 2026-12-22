@@ -28,3 +28,10 @@ anatomical_curvature(geometry, iterations = 5L)
 ## Value
 
 Numeric anatomical metric with one value per vertex.
+
+## Examples
+
+``` r
+anatomical_curvature(example_surface_geometry(), iterations = 1)
+#> [1] 0.75 0.75 0.75 0.75
+```

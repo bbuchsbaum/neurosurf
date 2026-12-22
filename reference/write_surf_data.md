@@ -39,7 +39,8 @@ column, followed by data values in subsequent columns. The file name is
 constructed by combining `outstem`, `hemi` (if provided), and the
 extension ".1D.dset". For NeuroSurfaceVector objects, all columns of
 data are written. For NeuroSurface objects, only the single data vector
-is written. The data is written without row names, column names, or
+is written. Only the vertices listed in `indices(surf)` are written, one
+row each. The data is written without row names, column names, or
 quotes.
 
 ## Examples

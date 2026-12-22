@@ -16,3 +16,23 @@ Useful links:
 
 **Maintainer**: Bradley R Buchsbaum <brad.buchsbaum@gmail.com>
 \[copyright holder\]
+
+Other contributors:
+
+- three.js authors (Three.js code in the bundled viewer) \[contributor,
+  copyright holder\]
+
+- ICRL (colormap code in the bundled viewer) \[contributor, copyright
+  holder\]
+
+- Arjun Barrett (fflate code in the bundled viewer) \[contributor,
+  copyright holder\]
+
+- Matt DesLauriers (lerp code in the bundled viewer) \[contributor,
+  copyright holder\]
+
+- The General Hospital Corporation (FreeSurfer fsaverage templates in
+  inst/extdata) \[copyright holder\]
+
+- Computational Brain Imaging Group (CBIG) (Schaefer parcellation in
+  inst/extdata) \[copyright holder\]

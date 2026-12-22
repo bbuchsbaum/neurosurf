@@ -60,10 +60,15 @@ A list of matrices, each containing neighbor information:
 ## Details
 
 The function supports three distance metrics: Euclidean, geodesic, and
-spherical. For spherical distances, the surface is assumed to be a
-sphere. The internal k-nearest-neighbor search is capped at
-`vcount(g) - 1` to avoid requesting more neighbors than exist in the
-graph.
+spherical. Every node closer than `radius` is returned: the node itself
+first, then its neighbors in order of increasing distance. The cost
+depends on the number of `nodes` requested and the size of their
+neighborhoods, not on the size of the mesh. `edgeWeights` are used by
+the geodesic metric only and must be non-negative.
+
+For spherical distances, the surface is assumed to be a sphere. Its
+center is taken to be the origin, or is estimated from the vertices if
+they are not centered there.
 
 ## Examples
 
@@ -91,9 +96,9 @@ nrow(neighbors[[1]])
 head(neighbors[[1]])
 #>      i   j d
 #> [1,] 1   1 0
-#> [2,] 1  55 1
+#> [2,] 1  13 1
 #> [3,] 1  27 1
-#> [4,] 1 125 1
-#> [5,] 1  13 1
-#> [6,] 1  90 1
+#> [4,] 1  55 1
+#> [5,] 1  90 1
+#> [6,] 1 125 1
 ```

@@ -32,7 +32,10 @@ find_roi_boundaries(
 
 - vertex_id:
 
-  Integer vector of ROI labels for each vertex (length \\n\\).
+  Integer vector of ROI labels for each vertex (length \\n\\). Vertices
+  labelled `NA` belong to no ROI: borders with them are found, but they
+  have no boundary or component count of their own. A `"midpoint"`
+  segment lying on the unlabelled side has `boundary_roi_id` `NA`.
 
 - boundary_method:
 
@@ -44,8 +47,8 @@ find_roi_boundaries(
 
 - use_cpp:
 
-  Logical; if `TRUE`, use optimized C++ implementation (applies to
-  `"edge_vertices"` only).
+  Ignored. The separate R implementation has been removed; the argument
+  is kept so that existing calls keep working.
 
 - boundary_smooth:
 
@@ -67,23 +70,29 @@ A list with elements:
   For `"faces"`: logical vector of length `nrow(faces)` indicating
   boundary faces. For `"midpoint"`: list of \\2 \times 3\\ coordinate
   matrices, one per contour segment. For `"edge_vertices"`: list of
-  coordinate matrices (\\k \times 3\\) giving boundary polygons for each
-  connected ROI component.
+  coordinate matrices (\\k \times 3\\), one per boundary path. Closed
+  loops repeat their first point.
 
 - `boundary_roi_id`:
 
-  Integer vector giving the ROI id associated with each boundary polygon
+  Integer vector giving the ROI id associated with each boundary path
   (empty for `"faces"`).
 
 - `roi_components`:
 
-  Integer vector giving the number of connected components for each ROI
-  (indexed parallel to `sort(unique(vertex_id))`).
+  Integer vector parallel to `sort(unique(vertex_id))`. For
+  `"midpoint"`: the number of connected components of each ROI on the
+  mesh. For `"edge_vertices"`: the number of boundary paths of each ROI.
 
 - `boundary_verts`:
 
   For `"edge_vertices"`: list of integer vectors giving the vertex ids
-  used for each boundary polygon; `NULL` for `"faces"`.
+  used for each boundary path; `NULL` for `"faces"`.
+
+- `closed`:
+
+  For `"edge_vertices"`: logical vector, `TRUE` for closed loops and
+  `FALSE` for open chains.
 
 For `"smooth"`, `boundary` contains ordered polylines (closed paths
 repeat their first point). Additional fields are `label_pair` (two
@@ -116,9 +125,12 @@ Four boundary representations are currently supported:
 - `"faces"`: returns a logical vector indicating which faces lie on a
   boundary between ROIs.
 
-- `"edge_vertices"`: returns boundary polygons traced through mesh
-  vertices. Borders are traced along vertices on both sides of a
-  boundary, which can read as a thicker double line on coarse meshes.
+- `"edge_vertices"`: returns boundary paths traced through mesh
+  vertices, using every boundary edge once. Paths are closed loops
+  except where a boundary dead-ends, at the rim of an open mesh or along
+  a one-vertex-wide spur; those are open chains. Borders are traced
+  along vertices on both sides of a boundary, which can read as a
+  thicker double line on coarse meshes.
 
 The smooth mode uses distinct one-ring neighbours and a lazy mean with
 weight 0.5. It places crossings using nonnegative endpoint label

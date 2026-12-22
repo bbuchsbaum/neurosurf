@@ -40,7 +40,9 @@ cluster_threshold(x, threshold, size = 10)
 
 ## Value
 
-A thresholded surface object of the same class as `x`
+A `NeuroSurface` in which vertices outside the retained clusters are 0
+and missing values remain `NA`. For a `NeuroSurfaceVector`, it holds the
+column selected by `index`.
 
 ## See also
 

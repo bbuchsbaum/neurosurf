@@ -11,7 +11,7 @@ quickly without rebuilding nearest-neighbor searches."><link href="../albers.css
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,13 +91,13 @@ non-zero voxels in <code>vol_template</code> are used.</p></dd>
 <dt id="arg-sampling">sampling<a class="anchor" aria-label="anchor" href="#arg-sampling"></a></dt>
 <dd><p>How to place sample points relative to the white/pial pair.
 Options are:</p><ul><li><p>"midpoint" (default): original behaviour, samples at the midpoint between white and pial.</p></li>
-<li><p>"thickness": samples along the white→pial line at fractions given by <code>depth</code> or evenly spaced.</p></li>
+<li><p>"thickness": samples along the white-to-pial line at fractions given by <code>depth</code> or evenly spaced.</p></li>
 <li><p>"normal_line": samples along the vertex normal centred on the midpoint, spanning <code>radius</code> in both directions (or using <code>depth</code> offsets).</p></li>
 </ul></dd>
 
 
 <dt id="arg-n-samples">n_samples<a class="anchor" aria-label="anchor" href="#arg-n-samples"></a></dt>
-<dd><p>Number of samples per vertex for <code>sampling != "midpoint"</code> when <code>depth</code> is not supplied.</p></dd>
+<dd><p>Number of samples per vertex for <code>sampling != "midpoint"</code> when <code>depth</code> is not supplied. A single sample is placed at the midpoint.</p></dd>
 
 
 <dt id="arg-depth">depth<a class="anchor" aria-label="anchor" href="#arg-depth"></a></dt>
@@ -105,7 +105,7 @@ Options are:</p><ul><li><p>"midpoint" (default): original behaviour, samples at 
 
 
 <dt id="arg-radius">radius<a class="anchor" aria-label="anchor" href="#arg-radius"></a></dt>
-<dd><p>Radius (in voxel units) for normal-line sampling when
+<dd><p>Radius (in world units, normally mm) for normal-line sampling when
 <code>sampling = "normal_line"</code>; also used as the distance scale when
 interpreting <code>depth</code> offsets for that mode.</p></dd>
 

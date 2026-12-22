@@ -94,6 +94,10 @@ specified radius and applying the provided edge weights. This function
 is particularly useful in neuroimaging analyses for defining local
 connectivity on brain surfaces.
 
+The result has the same vertices as the surface mesh. Each requested
+node has a directed edge to every node within `radius`, itself included,
+with the distance stored in the `dist` edge attribute.
+
 ## See also
 
 [`graph`](https://bbuchsbaum.github.io/neurosurf/reference/graph-methods.md),

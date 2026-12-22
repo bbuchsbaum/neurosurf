@@ -92,11 +92,15 @@ A modified `"neurosurf_plot"` object.
 
 ``` r
 # \donttest{
-fs <- load_fsaverage_std8("inflated")
+geom <- load_fsaverage_std8("inflated")$lh
 #> loading /home/runner/work/_temp/Library/neurosurf/extdata/std.8_lh.inflated.asc
 #> loading /home/runner/work/_temp/Library/neurosurf/extdata/std.8_rh.inflated.asc
-p  <- surface_plot(fs$lh, fs$rh)
-# roi_labels <- ... # per-vertex ROI ids
-# p <- add_atlas_outline(p, roi_labels)
+# Four regions along the anterior-posterior axis
+regions <- as.integer(cut(coords(geom)[, 2], 4))
+p <- surface_plot(geom)
+p <- add_surface_layer(p, coords(geom)[, 3], label = "height")
+p <- add_atlas_outline(p, regions)
+length(p$layers)
+#> [1] 2
 # }
 ```

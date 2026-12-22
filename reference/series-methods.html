@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,7 @@
 
 
 <dt id="arg-i">i<a class="anchor" aria-label="anchor" href="#arg-i"></a></dt>
-<dd><p>the indices of the series to extract</p></dd>
+<dd><p>the vertex numbers of the series to extract</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -79,7 +79,8 @@ columns, i.e. <code>T x length(i)</code> for a <code>NeuroSurfaceVector</code> w
 <code>NeuroVec</code>. The orientation does not depend on whether <code>i</code> is
 stored as integer or double; a single index gives a <code>T x 1</code> matrix.
 For a <code>NeuroSurface</code> (one value per vertex) the result is a
-<code>1 x length(i)</code> matrix.</p>
+<code>1 x length(i)</code> matrix, with <code>NA</code> for vertices that are not
+listed in <code>indices(x)</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -24,7 +24,8 @@ apply_surface_sampler(
 - vol:
 
   A `NeuroVol` with the same grid as the template used to build the
-  sampler.
+  sampler. Its missing voxels are skipped and the weights of the
+  remaining cached neighbours are renormalised.
 
 - fun:
 

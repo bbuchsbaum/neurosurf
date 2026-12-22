@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,15 +40,51 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="neurosurf-development-version">neurosurf (development version)<a class="anchor" aria-label="anchor" href="#neurosurf-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.2.0" id="neurosurf-020">neurosurf 0.2.0<a class="anchor" aria-label="anchor" href="#neurosurf-020"></a></h2>
+<p>First CRAN release.</p>
 <div class="section level3">
-<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<h3 id="results-that-change-0-2-0">Results that change<a class="anchor" aria-label="anchor" href="#results-that-change-0-2-0"></a></h3>
+<p>These functions returned wrong values in the cases described. Reanalyse any result that depended on them.</p>
+<ul><li><p><code><a href="../reference/smooth-methods.html">smooth()</a></code>, <code>conn_comp()</code>, <code><a href="../reference/cluster_threshold-methods.html">cluster_threshold()</a></code>, <code><a href="../reference/findBoundaries-methods.html">findBoundaries()</a></code>, <code>series()</code> and arithmetic between surface objects match data to vertices by <code>indices</code>. They were wrong when a surface covered some vertices, or listed them out of order.</p></li>
+<li><p><code><a href="../reference/read_surf_data.html">read_surf_data()</a></code> places multi-column data by node index, keeps vertices whose values are zero or missing, and rejects nodes outside the geometry. <code><a href="../reference/write_surf_data.html">write_surf_data()</a></code> writes one row for each vertex that holds data.</p></li>
+<li><p><code><a href="../reference/geodesic_distance_matrix.html">geodesic_distance_matrix()</a></code> returns a dense matrix by default, with <code>Inf</code> for unreachable pairs; <code>mode = "sparse"</code> is an error if any pair is unreachable, instead of reporting zero. Its cache no longer returns the distances of another mesh or weighting.</p></li>
+<li><p><code>vol_to_surf(surface_smooth_fwhm =)</code> delivers the requested FWHM, for widths of at least two edge lengths, and works with a sampler. Each surface’s own <code>surf_to_world</code> is applied, where the white surface’s was used for both; setting it on only one of the two is an error.</p></li>
+<li><p><code><a href="../reference/vol_to_surf_sdf.html">vol_to_surf_sdf()</a></code> no longer shifts the alignment when the volume and the distance field have different grids.</p></li>
+<li><p><code><a href="../reference/SurfaceDisk.html">SurfaceDisk()</a></code> returns every vertex within the radius, and searchlights with an unsorted <code>nodeset</code> return the right members. Searchlights follow the order of <code>nodeset</code> and reject duplicates.</p></li>
+<li><p><code>parcel_geodesic_centroid(method = "euclidean")</code> returns the vertex nearest the centre of the parcel.</p></li>
+<li><p>Smoothing a geometry updates its edge lengths, so later geodesic distances use the new shape. <code><a href="../reference/remeshSurface.html">remeshSurface()</a></code> keeps the label and transform.</p></li>
+<li><p><code>find_roi_boundaries("edge_vertices")</code> traces every boundary edge, returns open chains as well as loops, and reports which are <code>closed</code>. The <code>use_cpp</code> argument is ignored. With <code>"midpoint"</code>, <code>roi_components</code> counts connected components instead of segments. Vertices labelled <code>NA</code> belong to no ROI.</p></li>
+<li><p><code>add_surface_layer(vertices =)</code> colours the vertices it is given. The anterior view faces anterior, and labelled surfaces use each label’s own colour.</p></li>
+<li><p>Two-sided default palettes are centred on zero whatever the limits, so a positive value is never drawn in a negative colour.</p></li>
+<li><p>Lateral and medial views refuse a geometry whose hemisphere is not known, and <code><a href="../reference/surface_figure.html">surface_figure()</a></code> refuses one supplied under the wrong name.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-0-2-0">New features<a class="anchor" aria-label="anchor" href="#new-features-0-2-0"></a></h3>
+<ul><li><p>FreeSurfer binary surfaces (<code>lh.white</code>, <code>lh.pial</code> and so on) can be read. Their volume geometry, when valid, is available from <code><a href="../reference/surf_to_world-methods.html">surf_to_world()</a></code>.</p></li>
+<li><p>NIML datasets may be text or binary in either byte order, with byte, short, int, float or double columns in one or more elements.</p></li>
+<li><p><code><a href="../reference/surfwidget-shiny.html">updateThreshold()</a></code>, <code><a href="../reference/surfwidget-shiny.html">updateVertexColors()</a></code> and <code>surfwidget(vertexColors =)</code> take effect, and the colour key follows them. <code><a href="../reference/surfwidget-shiny.html">updateSurfwidgetConfig()</a></code> applies the same updates from Shiny.</p></li>
+<li><p><code><a href="../reference/laplacian-methods.html">laplacian()</a></code> supports <code>normalized</code>, <code><a href="../reference/SurfaceDisk.html">SurfaceDisk()</a></code> accepts data surfaces, and a number may stand on the left of a comparison with a surface.</p></li>
+<li><p><code><a href="../reference/surface_colorbar_grob.html">surface_colorbar_grob()</a></code> shows <code>magnitude_opacity</code>.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="other-changes-0-2-0">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-0-2-0"></a></h3>
+<ul><li><p>Neighbour searches, smoothing, searchlights and volume sampling are much faster on large meshes. Smoothing 10,242 vertices takes hundredths of a second instead of seconds.</p></li>
+<li><p><code><a href="../reference/surfwidget-methods.html">surfwidget()</a></code> rejects unknown arguments. Numeric operands of surface arithmetic must be single values or match the data.</p></li>
+<li><p><code>map_values()</code> accepts named lists, <code>[</code> on a <code>NeuroSurfaceVector</code> honours <code>drop</code>, and <code><a href="../reference/view_surface.html">view_surface()</a></code> accepts a camera matrix as <code>viewpoint</code>.</p></li>
+<li><p>Loading the package leaves an <code>rgl.useNULL</code> option you have set alone.</p></li>
+<li><p><code>plyr</code> and <code>stringr</code> are no longer dependencies.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.0.9002" id="neurosurf-0109002">neurosurf 0.1.0.9002<a class="anchor" aria-label="anchor" href="#neurosurf-0109002"></a></h2>
+<div class="section level3">
+<h3 id="new-features-0-1-0-9002">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-0-9002"></a></h3>
 <ul><li><p><code><a href="../reference/surface_palette.html">surface_palette()</a></code> returns the colours neurosurf uses for statistical maps (two-sided, positive, negative), and with <code>limits</code> and <code>threshold</code> the exact lookup table of the CPU renderer, so RGL scenes, report widgets and static figures can share one colour language.</p></li>
 <li><p><code><a href="../reference/surface_panels.html">surface_panels()</a></code> lays out <code><a href="../reference/render_surface_rgba.html">render_surface_rgba()</a></code> panels as small multiples on one scale, with labels, the shared colour key and optional reference swatches. <code><a href="../reference/surface_colorbar_grob.html">surface_colorbar_grob()</a></code> returns that key on its own for hand-made layouts. Panels now record their palette, overlay opacity and opacity ramp in <code>provenance</code>.</p></li>
 <li><p><code><a href="../reference/load_fsaverage_cortex.html">load_fsaverage_cortex()</a></code> returns the cortical domain of the bundled fsaverage5 template (everything except the medial wall), for <code>cortex_mask</code>. It reads FreeSurfer’s Destrieux 2009 parcellation of fsaverage5, now bundled unmodified from TemplateFlow (32 kB); provenance is in <code>inst/extdata/PROVENANCE.md</code>.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="changes-development-version">Changes<a class="anchor" aria-label="anchor" href="#changes-development-version"></a></h3>
+<h3 id="changes-0-1-0-9002">Changes<a class="anchor" aria-label="anchor" href="#changes-0-1-0-9002"></a></h3>
 <ul><li><p>The bundled browser runtime is surfview 3.3.0 (byte-identical to the npm release). Switching surface variants in a report viewer now honours a switch back mid-animation, and shading and bounds follow the changing shape.</p></li>
 <li><p><code><a href="../reference/view_surface.html">view_surface()</a></code> and the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> methods shade the surface by its curvature by default (sulci dark, gyri light) instead of flat light grey, and choose <code><a href="../reference/surface_palette.html">surface_palette()</a></code> (diverging when the colour range spans zero) instead of <code><a href="https://rdrr.io/r/grDevices/palettes.html" class="external-link">rainbow()</a></code> or grey. With <code>thresh</code>, colour now fades in over a short band past the threshold instead of stepping at each vertex. The legacy <code><a href="../reference/surfwidget-methods.html">surfwidget()</a></code> shortcuts likewise default to <code><a href="../reference/surface_palette.html">surface_palette()</a></code> instead of jet.</p></li>
 <li><p><code><a href="../reference/surface_figure.html">surface_figure()</a></code>: the colour key has its title centred above the ramps, larger type, at most one interior tick per ramp, and shows an opacity ramp as it appears on the cortex. Row labels read horizontally, and a figure with a single panel drops its hemisphere and view headers.</p></li>
@@ -56,7 +92,7 @@
 <li><p><code>medial_wall = "outline"</code> draws a darker, two-pixel boundary.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<h3 id="bug-fixes-0-1-0-9002">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-0-9002"></a></h3>
 <ul><li><p><code>render_surface_rgba(medial_wall = "mask")</code> no longer reveals the far side of the hemisphere through the masked region; masked triangles still occlude and are drawn as background.</p></li>
 <li><p><code><a href="https://rdrr.io/r/methods/show.html" class="external-link">show()</a></code> for a <code>SurfaceGeometry</code> reported a wrong surface area (it summed dot products instead of cross-product norms). It now reports the area in mm^2 and the mean edge length in mm, computes its metrics vectorised, and no longer prints ASCII art.</p></li>
 <li><p><code><a href="../reference/smooth-methods.html">smooth()</a></code> for a <code>NeuroSurface</code> called the undeclared package purrr.</p></li>
@@ -67,32 +103,32 @@
 <li><p><code>surfwidget.yaml</code> now declares the bundled runtime as surfview 3.2.0; 0.1.0.9001 shipped the 3.2.0 bundle under a 3.1.0 label. <code>tools/rebuild-surfview-runtime.py --repin</code> now updates the label from the pin, and a test checks they agree.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="new-features-development-version-1">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version-1"></a></h3>
+<h3 id="new-features-0-1-0-9002-1">New features<a class="anchor" aria-label="anchor" href="#new-features-0-1-0-9002-1"></a></h3>
 <ul><li><p>The bundled browser runtime is surfview 3.2.0 (was 2.2.0.9002). Report scenes use its colour management, headlight and curvature defaults; binary references are written as <code>surfview.scene.v2</code> (<code>boundary = "midpoint"</code>, no colour scale), and the local runtime patch is gone.</p></li>
 <li><p><code>surface_scene(variants =, variant =)</code> ships alternative embeddings of the same meshes (for example pial and white beside inflated). Report viewers can switch between them; values and curvature are shared.</p></li>
 <li><p><code>surface_layer(magnitude_opacity =)</code> fades a map’s colours by |value| in the viewer, following live threshold and range changes. <code>render_surface_rgba(magnitude_opacity =)</code> applies the same rule to static rasters; the CPU rasterizer now honours the overlay LUT’s alpha.</p></li>
 <li><p><code>normalize_surface_anatomy(style = "soft")</code> and <code>render_surface_rgba(anatomy_style = "soft")</code> give a smooth gyral/sulcal two-tone: crisp folds without the binary style’s vertex-step edges.</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="changes-development-version-1">Changes<a class="anchor" aria-label="anchor" href="#changes-development-version-1"></a></h3>
+<h3 id="changes-0-1-0-9002-1">Changes<a class="anchor" aria-label="anchor" href="#changes-0-1-0-9002-1"></a></h3>
 <ul><li><p>Scene curvature keeps its documented meaning, higher values lighter (gyri): the manifest writer negates it because surfview 3 reads curvature in the FreeSurfer polarity. Pass FreeSurfer <code>curv</code>/<code>sulc</code> negated, as before.</p></li>
 <li><p>The medial wall of static surface rasters is drawn as one flat tone midway between the sulcal and gyral greys of the anatomy, instead of a fixed mid-grey, so it recedes behind the surrounding cortex.</p></li>
 <li><p>The bundled fsaverage5 template now includes the pial surface (<code>pial_left.gii.gz</code>, <code>pial_right.gii.gz</code>, unmodified from the same pinned nilearn commit). <code>load_fsaverage("fsaverage5", "pial")</code> loads it, so <code><a href="../reference/vol_to_surf.html">vol_to_surf()</a></code> can sample a volume through the cortical ribbon on the 10,242-vertex fsaverage5 mesh instead of only on std.8. <code><a href="../reference/load_fsaverage_bundle.html">load_fsaverage_bundle()</a></code> also accepts <code>density = "fsaverage5"</code> (<a href="https://github.com/bbuchsbaum/neurosurf/issues/102" class="external-link">#102</a>).</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="bug-fixes-development-version-1">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version-1"></a></h3>
+<h3 id="bug-fixes-0-1-0-9002-1">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-0-9002-1"></a></h3>
 <ul><li><p><code>series()</code> on a <code>NeuroSurfaceVector</code> now returns a <code>T x length(i)</code> matrix (time in rows, vertices in columns) for a single integer index, as it already did for double indices and as <code><a href="https://bbuchsbaum.github.io/neuroim2/reference/series-methods.html" class="external-link">neuroim2::series()</a></code> does for <code>NeuroVec</code>. Previously <code>series(x, 2L)</code> returned <code>1 x T</code> while <code>series(x, 2)</code> returned <code>T x 1</code>; this also made <code>series_roi(x, &lt;single integer&gt;)</code> fail with an invalid <code>ROISurfaceVector</code>. Code that relied on the old <code>1 x T</code> result for a single integer index must drop its transpose (<a href="https://github.com/bbuchsbaum/neurosurf/issues/93" class="external-link">#93</a>).</p></li>
 <li><p><code><a href="../reference/neighbor_graph-methods.html">neighbor_graph()</a></code> on a <code>SurfaceGeometry</code> now accepts double-stored node indices (e.g. <code>nodes = c(1, 2)</code>) as well as integer ones; previously only integer <code>nodes</code> had a method and doubles failed dispatch (<a href="https://github.com/bbuchsbaum/neurosurf/issues/93" class="external-link">#93</a>).</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="documentation-development-version">Documentation<a class="anchor" aria-label="anchor" href="#documentation-development-version"></a></h3>
+<h3 id="documentation-0-1-0-9002">Documentation<a class="anchor" aria-label="anchor" href="#documentation-0-1-0-9002"></a></h3>
 <ul><li><p><code>conn_comp()</code> and <code><a href="../reference/cluster_threshold-methods.html">cluster_threshold()</a></code> now document that <code>threshold</code> is two-tailed: vertices with values <code>&lt;= threshold[1]</code> or <code>&gt;= threshold[2]</code> are retained (<a href="https://github.com/bbuchsbaum/neurosurf/issues/94" class="external-link">#94</a>).</p></li>
 <li><p><code><a href="../reference/SurfaceSearchlight.html">SurfaceSearchlight()</a></code> now documents that <code>distance_type</code> defaults to <code>"euclidean"</code> (not geodesic, as its title and <code>radius</code> docs claimed), and that this differs from <code><a href="../reference/neighbor_graph-methods.html">neighbor_graph()</a></code> and <code><a href="../reference/RandomSurfaceSearchlight.html">RandomSurfaceSearchlight()</a></code>, which use geodesic distance. The default itself is unchanged (<a href="https://github.com/bbuchsbaum/neurosurf/issues/94" class="external-link">#94</a>).</p></li>
 <li><p><code>series()</code> documents its return orientation correctly: <code>T x length(i)</code> for a <code>NeuroSurfaceVector</code> and <code>1 x length(i)</code> for a <code>NeuroSurface</code> (<a href="https://github.com/bbuchsbaum/neurosurf/issues/94" class="external-link">#94</a>).</p></li>
 <li><p>The Rd file for the <code>FreesurferSurfaceGeometryMetaInfo</code> class is now named <code>man/FreesurferSurfaceGeometryMetaInfo-class.Rd</code>, matching the name roxygen generates. The tracked file still used the old <code>FreeSurfer...</code> casing, so <code>devtools::document()</code> deleted it on case-insensitive filesystems and renamed it on case-sensitive ones. The class name is unchanged (<a href="https://github.com/bbuchsbaum/neurosurf/issues/95" class="external-link">#95</a>).</p></li>
 </ul></div>
 <div class="section level3">
-<h3 id="searchlights-and-continuous-integration-development-version">Searchlights and continuous integration<a class="anchor" aria-label="anchor" href="#searchlights-and-continuous-integration-development-version"></a></h3>
+<h3 id="searchlights-and-continuous-integration-0-1-0-9002">Searchlights and continuous integration<a class="anchor" aria-label="anchor" href="#searchlights-and-continuous-integration-0-1-0-9002"></a></h3>
 <ul><li>
 <code><a href="../reference/RandomSurfaceSearchlight.html">RandomSurfaceSearchlight()</a></code> now accepts <code>distance_type</code>, with geodesic as its default. <code><a href="../reference/SurfaceSearchlight.html">SurfaceSearchlight()</a></code> keeps its Euclidean default to preserve existing analyses. Pass the same metric explicitly to both constructors when comparing sampling strategies. Existing positional calls are unchanged (<a href="https://github.com/bbuchsbaum/neurosurf/issues/96" class="external-link">#96</a>).</li>
 <li>The pkgcheck workflow is advisory: it retains the rOpenSci findings and reports failures in the log and job summary without failing the workflow. R CMD check remains the package check. The pkgcheck job now sets <code>RGL_USE_NULL=TRUE</code> before installation for headless runners (<a href="https://github.com/bbuchsbaum/neurosurf/issues/97" class="external-link">#97</a>).</li>

@@ -145,10 +145,13 @@ drawn as a side-effect.
 ## Examples
 
 ``` r
-# \donttest{
 geom <- example_surface_geometry()
+# The same plot in steps; print it or use plot() to draw it
+p <- add_surface_layer(surface_plot(geom), data = 1:4, cmap = "viridis")
+p$layers[[1]]$color_range
+#> [1] 1 4
+# Rendering needs an OpenGL window
 if (interactive()) {
-  show_surface_plot(geom, data = rnorm(nrow(coords(geom))))
+  show_surface_plot(geom, data = 1:4)
 }
-# }
 ```

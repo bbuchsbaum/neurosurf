@@ -118,6 +118,7 @@ Catch-all index to include any remaining topics.
   : Comparison Operations for NeuroSurface Objects
 
 - [`Compare(`*`<NeuroSurface>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/Compare-NeuroSurface-numeric-method.md)
+  [`Compare(`*`<numeric>`*`,`*`<NeuroSurface>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/Compare-NeuroSurface-numeric-method.md)
   : Comparison Operations for NeuroSurface Objects
 
 - [`Compare(`*`<NeuroSurfaceVector>`*`,`*`<NeuroSurfaceVector>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/Compare-NeuroSurfaceVector-method.md)
@@ -214,6 +215,7 @@ Catch-all index to include any remaining topics.
   : SurfaceSearchlight
 
 - [`geometry(`*`<SurfaceSet>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceSet-class.md)
+  [`coords(`*`<SurfaceSet>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceSet-class.md)
   [`vertices(`*`<SurfaceSet>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceSet-class.md)
   [`faces(`*`<SurfaceSet>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceSet-class.md)
   [`nodes(`*`<SurfaceSet>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceSet-class.md)
@@ -599,8 +601,17 @@ Catch-all index to include any remaining topics.
 - [`surfwidget()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-methods.md)
   : Create an interactive surface viewer
 
-- [`updateColorMap()`](https://bbuchsbaum.github.io/neurosurf/reference/updateColorMap.md)
-  : Update Surface Color Map
+- [`surfwidgetOutput()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`renderSurfwidget()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateSurfwidgetConfig()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateColorMap()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateIRange()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateThreshold()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateVertexColors()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateAlpha()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateZoom()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  [`updateRotationSpeed()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-shiny.md)
+  : Shiny bindings for surfwidget
 
 - [`values(`*`<ROISurface>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/values-methods.md)
   [`values(`*`<ROISurfaceVector>`*`)`](https://bbuchsbaum.github.io/neurosurf/reference/values-methods.md)

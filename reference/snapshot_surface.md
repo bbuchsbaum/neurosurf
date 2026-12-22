@@ -49,12 +49,14 @@ headless mode without `webshot2`, an empty character vector is returned.
 ## Examples
 
 ``` r
-# \donttest{
-fs <- load_fsaverage_std8("inflated")
-#> loading /home/runner/work/_temp/Library/neurosurf/extdata/std.8_lh.inflated.asc
-#> loading /home/runner/work/_temp/Library/neurosurf/extdata/std.8_rh.inflated.asc
+geom <- example_surface_geometry()
+# Needs an OpenGL window, or webshot2 with a browser
 if (interactive()) {
-  img <- snapshot_surface(fs$lh, viewpoint = "lateral", specular = "black")
+  file <- snapshot_surface(geom, viewpoint = "lateral")
+  unlink(file)
 }
-# }
+# Works anywhere
+panel <- render_surface_rgba(geom, 1:4, width = 120, height = 90)
+file <- write_surface_rgba(panel, tempfile(fileext = ".png"))
+unlink(file)
 ```

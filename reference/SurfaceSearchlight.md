@@ -34,7 +34,7 @@ SurfaceSearchlight(
 - nodeset:
 
   Integer vector, optional subset of surface node indices to use. If
-  provided, the vector must contain at least one node index.
+  provided, it must contain more than one index, without duplicates.
 
 - distance_type:
 
@@ -58,8 +58,10 @@ An iterator object of class "Searchlight".
 Create a systematic Searchlight iterator for a surface mesh.
 
 This function creates a systematic searchlight iterator, which visits
-each node of the surface mesh in order. The searchlight region for each
-node is defined by the specified radius and distance metric. The
+each node of the surface mesh in order, or the members of `nodeset` in
+the order given. If `nodeset` is supplied, searchlights contain only its
+members, and geodesic paths may not leave it. The searchlight region for
+each node is defined by the specified radius and distance metric. The
 Euclidean default is retained for compatibility with existing analyses.
 Pass `distance_type` explicitly to this function and
 [`RandomSurfaceSearchlight()`](https://bbuchsbaum.github.io/neurosurf/reference/RandomSurfaceSearchlight.md)

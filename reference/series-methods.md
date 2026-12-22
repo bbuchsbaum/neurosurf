@@ -26,7 +26,7 @@ series(x, i)
 
 - i:
 
-  the indices of the series to extract
+  the vertex numbers of the series to extract
 
 ## Value
 
@@ -37,4 +37,5 @@ matching the
 convention for `NeuroVec`. The orientation does not depend on whether
 `i` is stored as integer or double; a single index gives a `T x 1`
 matrix. For a `NeuroSurface` (one value per vertex) the result is a
-`1 x length(i)` matrix.
+`1 x length(i)` matrix, with `NA` for vertices that are not listed in
+`indices(x)`.

@@ -14,7 +14,7 @@ An object of class `NeuroSurfaceVectorSource`.
 
   a
   [`SurfaceGeometry`](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceGeometry-class.md)
-  instance
+  or `SurfaceSet` instance
 
 - `data_meta_info`:
 

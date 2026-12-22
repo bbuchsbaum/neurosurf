@@ -9,7 +9,7 @@ using the selected distance metric (geodesic by default) to define regions."><li
 
     <a class="navbar-brand me-2" href="../index.html">neurosurf</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,7 @@ Must be a positive numeric scalar.</p></dd>
 
 <dt id="arg-nodeset">nodeset<a class="anchor" aria-label="anchor" href="#arg-nodeset"></a></dt>
 <dd><p>Integer vector, optional subset of surface node indices to use.
-If supplied, must contain more than one index.</p></dd>
+If supplied, must contain more than one index, without duplicates.</p></dd>
 
 
 <dt id="arg-as-deflist">as_deflist<a class="anchor" aria-label="anchor" href="#arg-as-deflist"></a></dt>
@@ -95,7 +95,10 @@ which defaults to Euclidean distance.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>On each call to <code>nextElem</code>, a set of surface nodes is returned.
-These nodes index into the vertices of the <code>igraph</code> instance.
+These nodes are vertex indices of <code>surfgeom</code>, starting with the center.
+The center is also stored in the attributes <code>"center"</code> and
+<code>"center.index"</code>. If <code>nodeset</code> is supplied, only its members are
+used, and geodesic paths may not leave it.
 When <code>as_deflist=TRUE</code>, the random ordering of centers is fixed when the
 object is created. Use <code>set.seed</code> before construction for reproducible
 sequences.</p>

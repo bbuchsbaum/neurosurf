@@ -23,7 +23,9 @@ findBoundaries(
 
   A
   [`NeuroSurface`](https://bbuchsbaum.github.io/neurosurf/reference/NeuroSurface-class.md)
-  object whose `data` slot contains integer ROI labels for each vertex.
+  object whose `data` slot contains integer ROI labels. Every vertex of
+  the geometry needs a label; `indices` may list the vertices in any
+  order.
 
 - method:
 

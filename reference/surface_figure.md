@@ -44,7 +44,8 @@ print(x, ...)
 - lh, rh:
 
   [SurfaceGeometry](https://bbuchsbaum.github.io/neurosurf/reference/SurfaceGeometry.md)
-  objects for the hemispheres to draw. Supply at least one.
+  objects for the hemispheres to draw. Supply at least one. Each must
+  declare the matching hemisphere.
 
 - values:
 
