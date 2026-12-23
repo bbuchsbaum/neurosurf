@@ -77,14 +77,14 @@ print(colored_surf)
 #>  NeuroSurface  
 #> 
 #>   Geometry & Data Mapping: 
-#>   Hemisphere:         lh
+#>   Hemisphere:       left
 #>   Total Vertices:   642
-#>   Vertices w/ Data:100
+#>   Vertices w/ Data: 100
 #> 
 #>   Data Summary: 
 #>   Min:    0
-#>   Median:0
-#>   Mean:  0
+#>   Median: 0
+#>   Mean:   0
 #>   Max:    0
 #> 
 

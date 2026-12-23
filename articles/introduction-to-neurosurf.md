@@ -1,56 +1,72 @@
-# Introduction to NeuroSurf Data Structures
+# Introduction to neurosurf data structures
 
-This vignette introduces the fundamental data structures used in the
-`neurosurf` package for representing and working with brain surface
-geometries and associated data.
+A cortical surface is a mesh of vertices joined by triangles, and
+surface data are values attached to those vertices. This vignette reads
+a surface, attaches a map to it and draws it, then looks at the three
+classes that hold the pieces:
 
-For visualization, see the companion vignettes:
+| Class | Holds |
+|----|----|
+| `SurfaceGeometry` | One hemisphere’s mesh |
+| `NeuroSurface` | A mesh and one value per vertex |
+| `NeuroSurfaceVector` | A mesh and several values per vertex, such as a time series |
 
-- the [Displaying surfaces with
-  RGL](https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html)
-  article for interactive 3D plots based on
-  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) and
-  [`view_surface()`](https://bbuchsbaum.github.io/neurosurf/reference/view_surface.md).
-- [`vignette("interactive-surfaces")`](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.md)
-  for HTML-widget based exploration.
-- [`vignette("surface-figures")`](https://bbuchsbaum.github.io/neurosurf/articles/surface-figures.md)
-  for multi-view, publication-quality figures built with
-  [`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md).
+## Read a surface, attach data and draw it
 
-## `SurfaceGeometry`: Representing the Mesh
-
-The core building block for any surface analysis is the geometry itself.
-In `neurosurf`, this is represented by the `SurfaceGeometry` class.
-
-An object of this class encapsulates:
-
-1.  **`mesh`**: An
-    [`rgl::mesh3d`](https://dmurdoch.github.io/rgl/dev/reference/mesh3d.html)
-    object containing the raw vertex coordinates and the triangular
-    faces that define the surface shape.
-2.  **`graph`**: An `igraph` object representing the connectivity of the
-    mesh vertices. Edges connect adjacent vertices along the surface.
-3.  **`hemi`**: A character string indicating the hemisphere, typically
-    “lh” (left) or “rh” (right).
-
-### Loading a `SurfaceGeometry`
-
-You can load a surface geometry from various file formats (Freesurfer
-binary, Freesurfer ASCII `.asc`, GIFTI `.gii`) using the
 [`read_surf_geometry()`](https://bbuchsbaum.github.io/neurosurf/reference/read_surf_geometry.md)
-function.
+reads a mesh. The package ships a small left hemisphere with 642
+vertices, so nothing needs downloading:
 
 ``` r
 
 library(neurosurf)
 
-# The example left smoothed white surface shipped with the package
-white_lh_asc <- system.file("extdata", "std.8_lh.smoothwm.asc",
+surface_file <- system.file("extdata", "std.8_lh.smoothwm.asc",
                             package = "neurosurf")
-lh_geom <- read_surf_geometry(white_lh_asc)
+lh <- read_surf_geometry(surface_file)
+```
 
-# Display summary information about the loaded geometry
-show(lh_geom)
+Your own values would come from an analysis. Here a smooth cluster
+stands in for them: it peaks at 4 at one parietal vertex and falls off
+with geodesic distance, the distance travelled along the surface.
+
+``` r
+
+peak <- find_nearest_vertex(lh, c(-45, -60, 30))
+distance <- geodesic_distances(lh, sources = peak, targets = nodes(lh))
+z <- NeuroSurface(lh, indices = nodes(lh),
+                  data = 4 * exp(-distance^2 / (2 * 15^2)))
+```
+
+[`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md)
+draws the values over the folds. Values below the threshold are left
+grey:
+
+``` r
+
+figure <- surface_figure(
+  lh = lh, values = values(z), anatomy = curvature(lh), views = "lateral",
+  threshold = 1, tail = "positive", limits = c(0, 4), legend_title = "z"
+)
+plot(figure)
+```
+
+![Lateral view of a grey folded left hemisphere with one red cluster in
+the parietal lobe; a colour key runs from 1 to
+4.](introduction-to-neurosurf_files/figure-html/quick-figure-1.png)
+
+The example map on the left hemisphere, lateral view. Values below 1 are
+not coloured.
+
+The rest of this vignette takes the objects apart.
+
+## `SurfaceGeometry`: the mesh
+
+Printing a geometry summarises it:
+
+``` r
+
+lh
 #> 
 #>  SurfaceGeometry 
 #> 
@@ -67,339 +83,229 @@ show(lh_geom)
 #>   Avg Edge Length:     10.3 mm
 ```
 
-### Accessing Geometry Properties
+It has four parts:
 
-Several methods allow you to access information within the
-`SurfaceGeometry` object:
+- **`mesh`**: the vertex coordinates and triangles, as a `mesh3d` object
+  from the rgl package.
+- **`graph`**: an `igraph` object with one node per vertex and one edge
+  per mesh edge. Neighbourhoods and geodesic distances come from it.
+- **`hemi`**: the hemisphere, `"lh"` or `"rh"`.
+- **`surf_to_world`**: the transform from the surface’s coordinates to
+  scanner coordinates. It is the identity unless the file supplies one.
+
+Use the accessor functions to get at them:
 
 ``` r
 
-# Total number of vertices (nodes) in the geometry
-length(nodes(lh_geom))
+length(nodes(lh))      # number of vertices
 #> [1] 642
-
-# Vertex coordinates as an N x 3 matrix; its dimensions and first 3 rows
-vertex_coords <- coords(lh_geom)
-dim(vertex_coords)
-#> [1] 642   3
-head(vertex_coords, 3)
+head(coords(lh), 3)    # x, y and z of the first three
 #>           [,1]       [,2]      [,3]
 #> [1,] -32.43124  -5.756156 -26.85239
 #> [2,] -38.78497  10.942583  52.54661
 #> [3,] -26.23813 -35.324768  58.41325
+head(faces(lh), 3)     # the vertices of the first three triangles
+#>      [,1] [,2] [,3]
+#> [1,]   27    1   13
+#> [2,]   34   27   13
+#> [3,]   27   34   28
 
-# The underlying igraph connectivity object: one node per vertex,
-# one edge per mesh edge
-g <- neurosurf::graph(lh_geom)
+g <- neurosurf::graph(lh)
 c(nodes = igraph::vcount(g), edges = igraph::ecount(g))
 #> nodes edges 
 #>   642  1920
-
-# The underlying rgl mesh3d object, and the hemisphere label
-class(lh_geom@mesh)
-#> [1] "mesh3d"  "shape3d"
-lh_geom@hemi
-#> [1] "lh"
 ```
 
-## `NeuroSurface`: Mapping Data to Geometry
+[`read_surf_geometry()`](https://bbuchsbaum.github.io/neurosurf/reference/read_surf_geometry.md)
+reads FreeSurfer surfaces, both binary (`lh.white`, `lh.pial`) and ASCII
+(`.asc`), and GIFTI (`.gii`).
 
-Often, we want to associate data values (like cortical thickness, fMRI
-activation, etc.) with each vertex on the surface. The `NeuroSurface`
-class links a *single vector* of data to a `SurfaceGeometry`.
+## `NeuroSurface`: one value per vertex
 
-It contains:
-
-1.  **`geometry`**: The associated `SurfaceGeometry` object.
-2.  **`indices`**: An integer vector specifying *which* vertices in the
-    geometry have corresponding data values. This allows for
-    representing data defined only on a subset of the surface.
-3.  **`data`**: A numeric vector containing the data values. Its length
-    must match the length of `indices`.
-
-### Creating a `NeuroSurface`
-
-You typically create a `NeuroSurface` using its constructor, providing
-the geometry, indices, and data.
+A `NeuroSurface` holds a geometry, the values in `data`, and in
+`indices` the vertex that each value belongs to:
 
 ``` r
 
-# Example data: curvature at every vertex
-vertex_indices <- nodes(lh_geom)
-example_data <- curvature(lh_geom)
-
-# Create the NeuroSurface object
-lh_surf_data <- NeuroSurface(geometry = lh_geom, 
-                               indices = vertex_indices, 
-                               data = example_data)
-
-# Display summary
-show(lh_surf_data)
+z
 #> 
 #>  NeuroSurface  
 #> 
 #>   Geometry & Data Mapping: 
-#>   Hemisphere:         lh
+#>   Hemisphere:       left
 #>   Total Vertices:   642
-#>   Vertices w/ Data:642
+#>   Vertices w/ Data: 642
 #> 
 #>   Data Summary: 
-#>   Min:    0
-#>   Median:0.5069
-#>   Mean:  0.4956
-#>   Max:    1
+#>   Min:    1.598e-34
+#>   Median: 9.935e-09
+#>   Mean:   0.1306
+#>   Max:    4
 ```
-
-A `NeuroSurface` is easiest to understand as a picture: its values
-painted on its geometry.
-[`render_surface_rgba()`](https://bbuchsbaum.github.io/neurosurf/reference/render_surface_rgba.md)
-draws one view without a graphics device. Curvature is anatomy, so it is
-drawn the way FreeSurfer shows anatomy: as the grey underlay itself,
-sulci dark and gyri light, with no colour overlay and no lighting, so
-every grey level is a curvature value. (FreeSurfer’s own `?h.curv` files
-are positive in sulci;
-[`curvature()`](https://bbuchsbaum.github.io/neurosurf/reference/curvature-methods.md)
-returns mean curvature min-max rescaled to \[0, 1\], higher on gyri.)
 
 ``` r
 
-no_overlay <- rep(NA_real_, length(nodes(lh_geom)))
-panel <- render_surface_rgba(
-  geometry(lh_surf_data), no_overlay,
-  anatomy_metric = lh_surf_data@data, anatomy_style = "continuous",
-  anatomy_range = c(0.3, 0.92), lighting = FALSE,
-  outer_contour = FALSE, camera = "lateral",
-  width = 600, height = 360, antialias = 2
-)
+head(values(z))
+#> [1] 3.469452e-17 3.714030e-13 3.319658e-04 5.856271e-06 5.750386e-11
+#> [6] 2.544864e+00
+head(indices(z))
+#> [1] 1 2 3 4 5 6
+identical(geometry(z), lh)
+#> [1] TRUE
 ```
 
-![Left hemisphere, lateral view, shaded by curvature: 0 (dark, sulcal
-fundi) to 1 (light, gyral
-crowns).](introduction-to-neurosurf_files/figure-html/show-neurosurface-image-1.neurosurface.png)
-
-Left hemisphere, lateral view, shaded by curvature: 0 (dark, sulcal
-fundi) to 1 (light, gyral crowns).
-
-### Loading Data with `read_surf` (Optional Data File)
-
-If your data is stored in a separate file (e.g., AFNI `.1D.dset`, NIML
-`.niml.dset`), you can load both the geometry and the data using
-`read_surf`. Here we create a temporary `.1D.dset` file for
-demonstration.
+The values need not cover the whole surface. Data files often list only
+some vertices, and `indices` records which. This example writes such a
+file, in AFNI’s `.1D.dset` format, and reads it back with its geometry:
 
 ``` r
 
-# 1. Prepare sample data for a subset of nodes
 set.seed(1)
-# R indices are 1-based; AFNI .1D files are 0-based
-sample_nodes_indices_R <- sample(nodes(lh_geom), size = 500)
-sample_nodes_indices_0based <- sample_nodes_indices_R - 1
-sample_data <- rnorm(500) 
+some <- NeuroSurface(lh, indices = sample(nodes(lh), 500),
+                     data = rnorm(500))
+stem <- file.path(tempdir(), "example")
+write_surf_data(some, stem, hemi = "lh")
 
-# 2. Create a temporary file
-temp_dset_file <- tempfile(fileext = ".1D.dset")
-
-# 3. Write data in AFNI .1D format (node_index value)
-write.table(cbind(sample_nodes_indices_0based, sample_data), 
-            file = temp_dset_file, 
-            row.names = FALSE, 
-            col.names = FALSE, 
-            sep = " ")
-
-# 4. Load geometry and the data from the temporary file
-#    read_surf will match nodes in the file to the geometry
-lh_surf_loaded <- read_surf(surface_name = white_lh_asc, 
-                                surface_data_name = temp_dset_file)
-
-# Display summary of the loaded NeuroSurface
-show(lh_surf_loaded)
+loaded <- read_surf(surface_file, paste0(stem, "_lh.1D.dset"))
+loaded
 #> 
 #>  NeuroSurface  
 #> 
 #>   Geometry & Data Mapping: 
-#>   Hemisphere:         lh
+#>   Hemisphere:       left
 #>   Total Vertices:   642
-#>   Vertices w/ Data:500
+#>   Vertices w/ Data: 500
 #> 
 #>   Data Summary: 
 #>   Min:    -2.875
-#>   Median:-0.06151
-#>   Mean:  -0.01223
+#>   Median: -0.06151
+#>   Mean:   -0.01223
 #>   Max:    3.266
-
-# Values loaded, and how many are non-zero (500, the sample size)
-length(lh_surf_loaded@data)
-#> [1] 500
-sum(lh_surf_loaded@data != 0)
-#> [1] 500
 ```
 
-### Accessing `NeuroSurface` Properties
+Of the 642 vertices, 500 have data. Because the values are stored in the
+order of `indices`, find a vertex by its index and not by its position
+in the data:
 
 ``` r
 
-# The geometry can be retrieved and matches the original
-identical(geometry(lh_surf_data), lh_geom)
-#> [1] TRUE
-
-# The data vector, via the slot (lh_surf_data@data) or as.vector();
-# its length and first few values
-data_vec <- lh_surf_data@data
-length(data_vec)
-#> [1] 642
-head(data_vec, 5)
-#> [1] 0.1802186 0.8148318 0.1868353 0.5367108 0.3010823
-
-# The associated vertex indices
-index_vec <- indices(lh_surf_data)
-length(index_vec)
-#> [1] 642
-head(index_vec, 5)
-#> [1] 1 2 3 4 5
+vertex <- indices(some)[1]
+c(position = 1, vertex = vertex)
+#> position   vertex 
+#>        1      129
+c(written = values(some)[1],
+  read = values(loaded)[match(vertex, indices(loaded))])
+#>    written       read 
+#> -0.6086685 -0.6086685
 ```
 
-## `NeuroSurfaceVector`: Mapping Multiple Data Vectors
+Node numbers in AFNI files start at 0 and in R at 1.
+[`write_surf_data()`](https://bbuchsbaum.github.io/neurosurf/reference/write_surf_data.md)
+and
+[`read_surf()`](https://bbuchsbaum.github.io/neurosurf/reference/read_surf.md)
+convert between them.
 
-When you have multiple measurements per vertex (e.g., time series data,
-multiple features), the `NeuroSurfaceVector` class is used. It links a
-*matrix* of data to a `SurfaceGeometry`.
-
-It contains:
-
-1.  **`geometry`**: The associated `SurfaceGeometry` object.
-2.  **`indices`**: An integer vector specifying *which* vertices have
-    data (same as `NeuroSurface`).
-3.  **`data`**: A `Matrix` (from the `Matrix` package, often sparse)
-    where *rows* correspond to vertices (matching `indices`) and
-    *columns* represent different measurements or time points.
-
-### Creating a `NeuroSurfaceVector`
+[`read_surf()`](https://bbuchsbaum.github.io/neurosurf/reference/read_surf.md)
+and
+[`read_surf_data()`](https://bbuchsbaum.github.io/neurosurf/reference/read_surf_data.md)
+read values from AFNI `.1D.dset` and `.niml.dset` files. For other
+formats, read the values with another package and pass them to
+[`NeuroSurface()`](https://bbuchsbaum.github.io/neurosurf/reference/NeuroSurface.md).
+For a GIFTI map, for example:
 
 ``` r
 
-# Example matrix data: x, y, z coordinates as three 'features'
-# Use all vertices
-num_vertices <- length(nodes(lh_geom))
-vertex_indices_vec <- nodes(lh_geom)
+map <- gifti::readgii("lh.func.gii")
+NeuroSurface(lh, indices = nodes(lh), data = as.numeric(map$data[[1]]))
+```
 
-# Create a dense matrix first
-example_matrix_data <- coords(lh_geom) 
+[`as_surface_vector()`](https://bbuchsbaum.github.io/neurosurf/reference/as_surface_vector.md)
+converts CIFTI data.
 
-# Convert to a Matrix object (can be sparse or dense)
-example_matrix <- Matrix(example_matrix_data)
+## `NeuroSurfaceVector`: several values per vertex
 
-# Create the NeuroSurfaceVector
-lh_surf_vec <- NeuroSurfaceVector(geometry = lh_geom,
-                                    indices = vertex_indices_vec,
-                                    mat = example_matrix)
+A `NeuroSurfaceVector` holds a matrix with one row for every vertex of
+the mesh and one column per measurement, for example time points,
+subjects or contrasts. If only some vertices have data, `indices` says
+which rows hold it. Here the three columns are the vertex coordinates:
 
-# Display summary
-show(lh_surf_vec)
+``` r
+
+xyz <- NeuroSurfaceVector(lh, indices = nodes(lh), mat = coords(lh))
+xyz
 #> 
 #>  NeuroSurfaceVector  
 #> 
 #>   Geometry & Data Mapping: 
-#>   Hemisphere:         lh
+#>   Hemisphere:       left
 #>   Total Vertices:   642
-#>   Vertices w/ Data:642
+#>   Vertices w/ Data: 642
 #> 
 #>   Data Matrix Information: 
-#>   Number of Vectors:3
-#>   Data Dimensions:  [642 rows x 3 cols]
-#>   Matrix Class:     dgeMatrix
+#>   Number of Vectors: 3
+#>   Data Dimensions:   [642 rows x 3 cols]
+#>   Matrix Class:      dgeMatrix
 ```
-
-Each column is a map over the same vertices, so a `NeuroSurfaceVector`
-reads naturally as small multiples: one panel per column. Here the
-columns are the RAS coordinates themselves, which also shows the axis
-directions. Positions are not effects, so they get a sequential palette
-rather than the red/blue statistic palette. Each column is rescaled to
-its own range, minimum dark and maximum light, and each panel is seen
-from a side where its axis lies across the picture: *x* from above, *y*
-and *z* from the side.
 
 ``` r
 
-xyz <- as.matrix(lh_surf_vec@data)
-rescaled <- apply(xyz, 2, function(v) (v - min(v)) / diff(range(v)))
+dim(as.matrix(xyz))
+#> [1] 642   3
+series(xyz, 10)     # all the values at vertex 10
+#> 3 x 1 Matrix of class "dgeMatrix"
+#>            [,1]
+#> [1,] -48.594086
+#> [2,] -23.064110
+#> [3,]  -8.115485
+head(xyz[[2]])      # the second column
+#> [1]  -5.756156  10.942583 -35.324768 -73.917900  20.463083 -70.911591
+```
+
+Each column is a map on the same mesh, so one panel per column is a
+natural way to look at it. These values are positions, not effects, so
+they get a sequential palette, and each column is rescaled to run from 0
+to 1:
+
+``` r
+
 cameras <- c("dorsal", "lateral", "lateral")
 panels <- lapply(1:3, function(j) {
-  render_surface_rgba(lh_geom, rescaled[, j], camera = cameras[j],
-                      tail = "positive", limits = c(0, 1),
-                      palette = viridisLite::viridis(256),
-                      width = 360, height = 260)
+  v <- xyz[[j]]
+  render_surface_rgba(lh, (v - min(v)) / diff(range(v)),
+                      camera = cameras[j], tail = "positive",
+                      limits = c(0, 1), palette = viridisLite::viridis(256),
+                      width = 480, height = 340)
 })
-surface_panels(panels, legend = FALSE, labels = c(
-  "x: lateral (dark) to medial", "y: posterior (dark) to anterior",
-  "z: inferior (dark) to superior"
-))
+surface_panels(panels, legend = FALSE,
+               labels = c("x: left to right", "y: back to front",
+                          "z: bottom to top"))
 ```
 
-![Columns of the NeuroSurfaceVector on the left hemisphere: x seen from
-above (anterior at top), y and z from the lateral side (anterior at
-left). Each column runs from its minimum (dark purple) to its maximum
-(yellow).](introduction-to-neurosurf_files/figure-html/show-neurosurfacevector-1.png)
+![Three views of the left hemisphere coloured from purple to yellow: x
+increases towards the midline, y towards the front and z towards the
+top.](introduction-to-neurosurf_files/figure-html/show-neurosurfacevector-1.png)
 
-Columns of the NeuroSurfaceVector on the left hemisphere: x seen from
-above (anterior at top), y and z from the lateral side (anterior at
-left). Each column runs from its minimum (dark purple) to its maximum
-(yellow).
+The three columns on the left hemisphere: x from above (front of the
+brain at the top), y and z from the side (front at the left). Dark
+purple is each column’s minimum and yellow its maximum.
 
-### Accessing `NeuroSurfaceVector` Properties
+## Classes that carry their own colours
 
-``` r
+Three classes extend `NeuroSurface` with display settings, which
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) uses:
 
-# The geometry matches the original
-identical(geometry(lh_surf_vec), lh_geom)
-#> [1] TRUE
+- `LabeledNeuroSurface` holds a label and a colour for each region, for
+  atlases and parcellations.
+- `ColorMappedNeuroSurface` holds a colour map, a data range and a
+  threshold.
+- `VertexColoredNeuroSurface` holds one colour per vertex.
 
-# The data matrix (sparse Matrix slot, or as.matrix()); its dimensions
-data_mat <- lh_surf_vec@data
-dim(data_mat)
-#> [1] 642   3
+## Next steps
 
-# Matrix indexing: one vertex (row), or one column across vertices
-data_mat[10, ]
-#> [1] -48.594086 -23.064110  -8.115485
-head(data_mat[, 2])
-#> [1]  -5.756156  10.942583 -35.324768 -73.917900  20.463083 -70.911591
-
-# The associated vertex indices
-length(indices(lh_surf_vec))
-#> [1] 642
-```
-
-## Specialized NeuroSurface Classes
-
-`neurosurf` also provides specialized classes that inherit from
-`NeuroSurface` and add features primarily for visualization:
-
-- **`LabeledNeuroSurface`**: Associates categorical labels and
-  corresponding colors with vertices (useful for atlases or
-  parcellations). Contains `labels` and `cols` slots.
-- **`ColorMappedNeuroSurface`**: Stores data along with a specific
-  colormap (`cmap`), data range (`irange`), and thresholds (`thresh`) to
-  pre-define how the data should be visualized.
-- **`VertexColoredNeuroSurface`**: Stores specific hex color codes
-  directly for each vertex (`colors` slot), bypassing data mapping.
-
-These classes facilitate plotting with pre-set visual parameters using
-the [`plot()`](https://rdrr.io/r/graphics/plot.default.html) method
-discussed in the [Displaying surfaces with
-RGL](https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html)
-article.
-
-## Next Steps
-
-Now that you understand the core data structures, explore the
-visualization vignettes:
-
-- the [Displaying surfaces with
-  RGL](https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html)
-  article — render surfaces with RGL, overlay data, and snapshot to PNG.
-- [`vignette("interactive-surfaces")`](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.md)
-  — create interactive HTML widgets with
-  [`surfwidget()`](https://bbuchsbaum.github.io/neurosurf/reference/surfwidget-methods.md).
 - [`vignette("surface-figures")`](https://bbuchsbaum.github.io/neurosurf/articles/surface-figures.md)
-  — build publication-quality multi-view figures with
-  [`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md).
+  makes static figures for papers.
+- [`vignette("interactive-surfaces")`](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.md)
+  puts interactive viewers in reports and Shiny apps.
+- [Displaying surfaces with
+  RGL](https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html)
+  explores surfaces from an R session.

@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Introduction to NeuroSurf Data Structures • neurosurf</title>
+<title>Introduction to neurosurf data structures • neurosurf</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Introduction to NeuroSurf Data Structures">
+<script src="../extra.js"></script><meta property="og:title" content="Introduction to neurosurf data structures">
 <link href="../albers.css" rel="stylesheet">
 <script>window.albersdownDefaults = window.albersdownDefaults || { family: "red", preset: "homage", style: "minimal" };</script><script src="../albers.js"></script>
 </head>
@@ -35,10 +35,11 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/introduction-to-neurosurf.html">Introduction to NeuroSurf Data Structures</a></li>
+<li><a class="dropdown-item" href="../articles/introduction-to-neurosurf.html">Introduction to neurosurf data structures</a></li>
+    <li><a class="dropdown-item" href="../articles/surface-figures.html">Publication-quality surface figures</a></li>
+    <li><a class="dropdown-item" href="../articles/interactive-surfaces.html">Interactive surface viewers for reports and apps</a></li>
     <li><a class="dropdown-item" href="../articles/displaying-surfaces.html">Displaying Surfaces with RGL</a></li>
-    <li><a class="dropdown-item" href="../articles/interactive-surfaces.html">Build bilateral interactive surface reports</a></li>
-    <li><a class="dropdown-item" href="../articles/surface-figures.html">Publication-quality continuous surface figures</a></li>
+    <li><a class="dropdown-item" href="../articles/embedding-surfaces.html">Embedding a surface viewer in a web page</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -61,11 +62,11 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Introduction to NeuroSurf Data Structures</h1>
+      <h1>Introduction to neurosurf data structures</h1>
                         <h4 data-toc-skip class="author">Bradley
 Buchsbaum</h4>
             
-            <h4 data-toc-skip class="date">2026-12-22</h4>
+            <h4 data-toc-skip class="date">2026-12-23</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neurosurf/blob/master/vignettes/introduction-to-neurosurf.Rmd" class="external-link"><code>vignettes/introduction-to-neurosurf.Rmd</code></a></small>
       <div class="d-none name"><code>introduction-to-neurosurf.Rmd</code></div>
@@ -73,59 +74,77 @@ Buchsbaum</h4>
 
     
     
-<p>This vignette introduces the fundamental data structures used in the
-<code>neurosurf</code> package for representing and working with brain
-surface geometries and associated data.</p>
-<p>For visualization, see the companion vignettes:</p>
-<ul>
-<li>the <a href="https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html">Displaying
-surfaces with RGL</a> article for interactive 3D plots based on
-<code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> and <code><a href="../reference/view_surface.html">view_surface()</a></code>.</li>
-<li>
-<code><a href="../articles/interactive-surfaces.html">vignette("interactive-surfaces")</a></code> for HTML-widget based
-exploration.</li>
-<li>
-<code><a href="../articles/surface-figures.html">vignette("surface-figures")</a></code> for multi-view,
-publication-quality figures built with
-<code><a href="../reference/surface_figure.html">surface_figure()</a></code>.</li>
-</ul>
-<script>document.addEventListener("DOMContentLoaded",function(){document.body.classList.remove("palette-red","palette-lapis","palette-ochre","palette-teal","palette-green","palette-violet","preset-homage","preset-interaction","preset-study","preset-structural","preset-adobe","preset-midnight");document.body.classList.add("palette-teal","preset-homage");});</script><div class="section level2">
-<h2 id="surfacegeometry-representing-the-mesh">
-<code>SurfaceGeometry</code>: Representing the Mesh<a class="anchor" aria-label="anchor" href="#surfacegeometry-representing-the-mesh"></a>
+<script>document.addEventListener("DOMContentLoaded",function(){document.body.classList.remove("palette-red","palette-lapis","palette-ochre","palette-teal","palette-green","palette-violet","preset-homage","preset-interaction","preset-study","preset-structural","preset-adobe","preset-midnight");document.body.classList.add("palette-teal","preset-homage");});</script><p>A cortical surface is a mesh of vertices joined by triangles, and
+surface data are values attached to those vertices. This vignette reads
+a surface, attaches a map to it and draws it, then looks at the three
+classes that hold the pieces:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Class</th>
+<th>Holds</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>SurfaceGeometry</code></td>
+<td>One hemisphere’s mesh</td>
+</tr>
+<tr class="even">
+<td><code>NeuroSurface</code></td>
+<td>A mesh and one value per vertex</td>
+</tr>
+<tr class="odd">
+<td><code>NeuroSurfaceVector</code></td>
+<td>A mesh and several values per vertex, such as a time series</td>
+</tr>
+</tbody>
+</table>
+<div class="section level2">
+<h2 id="read-a-surface-attach-data-and-draw-it">Read a surface, attach data and draw it<a class="anchor" aria-label="anchor" href="#read-a-surface-attach-data-and-draw-it"></a>
 </h2>
-<p>The core building block for any surface analysis is the geometry
-itself. In <code>neurosurf</code>, this is represented by the
-<code>SurfaceGeometry</code> class.</p>
-<p>An object of this class encapsulates:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong><code>mesh</code></strong>: An <code><a href="https://dmurdoch.github.io/rgl/dev/reference/mesh3d.html" class="external-link">rgl::mesh3d</a></code>
-object containing the raw vertex coordinates and the triangular faces
-that define the surface shape.</li>
-<li>
-<strong><code>graph</code></strong>: An <code>igraph</code> object
-representing the connectivity of the mesh vertices. Edges connect
-adjacent vertices along the surface.</li>
-<li>
-<strong><code>hemi</code></strong>: A character string indicating
-the hemisphere, typically “lh” (left) or “rh” (right).</li>
-</ol>
-<div class="section level3">
-<h3 id="loading-a-surfacegeometry">Loading a <code>SurfaceGeometry</code><a class="anchor" aria-label="anchor" href="#loading-a-surfacegeometry"></a>
-</h3>
-<p>You can load a surface geometry from various file formats (Freesurfer
-binary, Freesurfer ASCII <code>.asc</code>, GIFTI <code>.gii</code>)
-using the <code><a href="../reference/read_surf_geometry.html">read_surf_geometry()</a></code> function.</p>
+<p><code><a href="../reference/read_surf_geometry.html">read_surf_geometry()</a></code> reads a mesh. The package ships a
+small left hemisphere with 642 vertices, so nothing needs
+downloading:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bbuchsbaum.github.io/neurosurf/">neurosurf</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># The example left smoothed white surface shipped with the package</span></span>
-<span><span class="va">white_lh_asc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"std.8_lh.smoothwm.asc"</span>,</span>
+<span><span class="va">surface_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"std.8_lh.smoothwm.asc"</span>,</span>
 <span>                            package <span class="op">=</span> <span class="st">"neurosurf"</span><span class="op">)</span></span>
-<span><span class="va">lh_geom</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_surf_geometry.html">read_surf_geometry</a></span><span class="op">(</span><span class="va">white_lh_asc</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Display summary information about the loaded geometry</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/methods/show.html" class="external-link">show</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span></span>
+<span><span class="va">lh</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_surf_geometry.html">read_surf_geometry</a></span><span class="op">(</span><span class="va">surface_file</span><span class="op">)</span></span></code></pre></div>
+<p>Your own values would come from an analysis. Here a smooth cluster
+stands in for them: it peaks at 4 at one parietal vertex and falls off
+with geodesic distance, the distance travelled along the surface.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">peak</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/find_nearest_vertex.html">find_nearest_vertex</a></span><span class="op">(</span><span class="va">lh</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">45</span>, <span class="op">-</span><span class="fl">60</span>, <span class="fl">30</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">distance</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/geodesic_distances.html">geodesic_distances</a></span><span class="op">(</span><span class="va">lh</span>, sources <span class="op">=</span> <span class="va">peak</span>, targets <span class="op">=</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/NeuroSurface.html">NeuroSurface</a></span><span class="op">(</span><span class="va">lh</span>, indices <span class="op">=</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>,</span>
+<span>                  data <span class="op">=</span> <span class="fl">4</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">distance</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">15</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/surface_figure.html">surface_figure()</a></code> draws the values over the folds. Values
+below the threshold are left grey:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">figure</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/surface_figure.html">surface_figure</a></span><span class="op">(</span></span>
+<span>  lh <span class="op">=</span> <span class="va">lh</span>, values <span class="op">=</span> <span class="fu">values</span><span class="op">(</span><span class="va">z</span><span class="op">)</span>, anatomy <span class="op">=</span> <span class="fu"><a href="../reference/curvature-methods.html">curvature</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>, views <span class="op">=</span> <span class="st">"lateral"</span>,</span>
+<span>  threshold <span class="op">=</span> <span class="fl">1</span>, tail <span class="op">=</span> <span class="st">"positive"</span>, limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">4</span><span class="op">)</span>, legend_title <span class="op">=</span> <span class="st">"z"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">figure</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="introduction-to-neurosurf_files/figure-html/quick-figure-1.png" class="r-plt" alt="Lateral view of a grey folded left hemisphere with one red cluster in the parietal lobe; a colour key runs from 1 to 4." width="576"><p class="caption">
+The example map on the left hemisphere, lateral view. Values below 1 are
+not coloured.
+</p>
+</div>
+<p>The rest of this vignette takes the objects apart.</p>
+</div>
+<div class="section level2">
+<h2 id="surfacegeometry-the-mesh">
+<code>SurfaceGeometry</code>: the mesh<a class="anchor" aria-label="anchor" href="#surfacegeometry-the-mesh"></a>
+</h2>
+<p>Printing a geometry summarises it:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">lh</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  SurfaceGeometry </span></span>
 <span><span class="co">#&gt; </span></span>
@@ -140,349 +159,215 @@ using the <code><a href="../reference/read_surf_geometry.html">read_surf_geometr
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Genus:</span>               <span style="color: #BBBB00;">0</span></span></span>
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Surface Area:</span>        <span style="color: #BBBB00;">53,137 mm^2</span></span></span>
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Avg Edge Length:</span>     <span style="color: #BBBB00;">10.3 mm</span></span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="accessing-geometry-properties">Accessing Geometry Properties<a class="anchor" aria-label="anchor" href="#accessing-geometry-properties"></a>
-</h3>
-<p>Several methods allow you to access information within the
-<code>SurfaceGeometry</code> object:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Total number of vertices (nodes) in the geometry</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span><span class="op">)</span></span>
+<p>It has four parts:</p>
+<ul>
+<li>
+<strong><code>mesh</code></strong>: the vertex coordinates and
+triangles, as a <code>mesh3d</code> object from the rgl package.</li>
+<li>
+<strong><code>graph</code></strong>: an <code>igraph</code> object
+with one node per vertex and one edge per mesh edge. Neighbourhoods and
+geodesic distances come from it.</li>
+<li>
+<strong><code>hemi</code></strong>: the hemisphere,
+<code>"lh"</code> or <code>"rh"</code>.</li>
+<li>
+<strong><code>surf_to_world</code></strong>: the transform from the
+surface’s coordinates to scanner coordinates. It is the identity unless
+the file supplies one.</li>
+</ul>
+<p>Use the accessor functions to get at them:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span><span class="op">)</span>      <span class="co"># number of vertices</span></span>
 <span><span class="co">#&gt; [1] 642</span></span>
-<span></span>
-<span><span class="co"># Vertex coordinates as an N x 3 matrix; its dimensions and first 3 rows</span></span>
-<span><span class="va">vertex_coords</span> <span class="op">&lt;-</span> <span class="fu">coords</span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">vertex_coords</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 642   3</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">vertex_coords</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu">coords</span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>    <span class="co"># x, y and z of the first three</span></span>
 <span><span class="co">#&gt;           [,1]       [,2]      [,3]</span></span>
 <span><span class="co">#&gt; [1,] -32.43124  -5.756156 -26.85239</span></span>
 <span><span class="co">#&gt; [2,] -38.78497  10.942583  52.54661</span></span>
 <span><span class="co">#&gt; [3,] -26.23813 -35.324768  58.41325</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/faces-methods.html">faces</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>     <span class="co"># the vertices of the first three triangles</span></span>
+<span><span class="co">#&gt;      [,1] [,2] [,3]</span></span>
+<span><span class="co">#&gt; [1,]   27    1   13</span></span>
+<span><span class="co">#&gt; [2,]   34   27   13</span></span>
+<span><span class="co">#&gt; [3,]   27   34   28</span></span>
 <span></span>
-<span><span class="co"># The underlying igraph connectivity object: one node per vertex,</span></span>
-<span><span class="co"># one edge per mesh edge</span></span>
-<span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu">neurosurf</span><span class="fu">::</span><span class="fu"><a href="../reference/graph-methods.html">graph</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span></span>
+<span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu">neurosurf</span><span class="fu">::</span><span class="fu"><a href="../reference/graph-methods.html">graph</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>nodes <span class="op">=</span> <span class="fu">igraph</span><span class="fu">::</span><span class="fu"><a href="https://r.igraph.org/reference/gorder.html" class="external-link">vcount</a></span><span class="op">(</span><span class="va">g</span><span class="op">)</span>, edges <span class="op">=</span> <span class="fu">igraph</span><span class="fu">::</span><span class="fu"><a href="https://r.igraph.org/reference/gsize.html" class="external-link">ecount</a></span><span class="op">(</span><span class="va">g</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; nodes edges </span></span>
-<span><span class="co">#&gt;   642  1920</span></span>
-<span></span>
-<span><span class="co"># The underlying rgl mesh3d object, and the hemisphere label</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">@</span><span class="va">mesh</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "mesh3d"  "shape3d"</span></span>
-<span><span class="va">lh_geom</span><span class="op">@</span><span class="va">hemi</span></span>
-<span><span class="co">#&gt; [1] "lh"</span></span></code></pre></div>
-</div>
+<span><span class="co">#&gt;   642  1920</span></span></code></pre></div>
+<p><code><a href="../reference/read_surf_geometry.html">read_surf_geometry()</a></code> reads FreeSurfer surfaces, both
+binary (<code>lh.white</code>, <code>lh.pial</code>) and ASCII
+(<code>.asc</code>), and GIFTI (<code>.gii</code>).</p>
 </div>
 <div class="section level2">
-<h2 id="neurosurface-mapping-data-to-geometry">
-<code>NeuroSurface</code>: Mapping Data to Geometry<a class="anchor" aria-label="anchor" href="#neurosurface-mapping-data-to-geometry"></a>
+<h2 id="neurosurface-one-value-per-vertex">
+<code>NeuroSurface</code>: one value per vertex<a class="anchor" aria-label="anchor" href="#neurosurface-one-value-per-vertex"></a>
 </h2>
-<p>Often, we want to associate data values (like cortical thickness,
-fMRI activation, etc.) with each vertex on the surface. The
-<code>NeuroSurface</code> class links a <em>single vector</em> of data
-to a <code>SurfaceGeometry</code>.</p>
-<p>It contains:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong><code>geometry</code></strong>: The associated
-<code>SurfaceGeometry</code> object.</li>
-<li>
-<strong><code>indices</code></strong>: An integer vector specifying
-<em>which</em> vertices in the geometry have corresponding data values.
-This allows for representing data defined only on a subset of the
-surface.</li>
-<li>
-<strong><code>data</code></strong>: A numeric vector containing the
-data values. Its length must match the length of
-<code>indices</code>.</li>
-</ol>
-<div class="section level3">
-<h3 id="creating-a-neurosurface">Creating a <code>NeuroSurface</code><a class="anchor" aria-label="anchor" href="#creating-a-neurosurface"></a>
-</h3>
-<p>You typically create a <code>NeuroSurface</code> using its
-constructor, providing the geometry, indices, and data.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Example data: curvature at every vertex</span></span>
-<span><span class="va">vertex_indices</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span></span>
-<span><span class="va">example_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/curvature-methods.html">curvature</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Create the NeuroSurface object</span></span>
-<span><span class="va">lh_surf_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/NeuroSurface.html">NeuroSurface</a></span><span class="op">(</span>geometry <span class="op">=</span> <span class="va">lh_geom</span>, </span>
-<span>                               indices <span class="op">=</span> <span class="va">vertex_indices</span>, </span>
-<span>                               data <span class="op">=</span> <span class="va">example_data</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Display summary</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/methods/show.html" class="external-link">show</a></span><span class="op">(</span><span class="va">lh_surf_data</span><span class="op">)</span></span>
+<p>A <code>NeuroSurface</code> holds a geometry, the values in
+<code>data</code>, and in <code>indices</code> the vertex that each
+value belongs to:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">z</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #BBBBBB; background-color: #0000BB; font-weight: bold;"> NeuroSurface </span> </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB; font-weight: bold;">  Geometry &amp; Data Mapping:</span> </span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Hemisphere:</span>         <span style="color: #BBBB00;">lh</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Hemisphere:</span>       <span style="color: #BBBB00;">left</span></span></span>
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Total Vertices:</span>   <span style="color: #BBBB00;">642</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Vertices w/ Data:</span><span style="color: #BBBB00;">642</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Vertices w/ Data:</span> <span style="color: #BBBB00;">642</span></span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB; font-weight: bold;">  Data Summary:</span> </span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Min:</span>    <span style="color: #BBBB00;">0</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Median:</span><span style="color: #BBBB00;">0.5069</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Mean:</span>  <span style="color: #BBBB00;">0.4956</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Max:</span>    <span style="color: #BBBB00;">1</span></span></span></code></pre></div>
-<p>A <code>NeuroSurface</code> is easiest to understand as a picture:
-its values painted on its geometry. <code><a href="../reference/render_surface_rgba.html">render_surface_rgba()</a></code>
-draws one view without a graphics device. Curvature is anatomy, so it is
-drawn the way FreeSurfer shows anatomy: as the grey underlay itself,
-sulci dark and gyri light, with no colour overlay and no lighting, so
-every grey level is a curvature value. (FreeSurfer’s own
-<code>?h.curv</code> files are positive in sulci;
-<code><a href="../reference/curvature-methods.html">curvature()</a></code> returns mean curvature min-max rescaled to [0,
-1], higher on gyri.)</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">no_overlay</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">NA_real_</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">panel</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/render_surface_rgba.html">render_surface_rgba</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/geometry-methods.html">geometry</a></span><span class="op">(</span><span class="va">lh_surf_data</span><span class="op">)</span>, <span class="va">no_overlay</span>,</span>
-<span>  anatomy_metric <span class="op">=</span> <span class="va">lh_surf_data</span><span class="op">@</span><span class="va">data</span>, anatomy_style <span class="op">=</span> <span class="st">"continuous"</span>,</span>
-<span>  anatomy_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.3</span>, <span class="fl">0.92</span><span class="op">)</span>, lighting <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  outer_contour <span class="op">=</span> <span class="cn">FALSE</span>, camera <span class="op">=</span> <span class="st">"lateral"</span>,</span>
-<span>  width <span class="op">=</span> <span class="fl">600</span>, height <span class="op">=</span> <span class="fl">360</span>, antialias <span class="op">=</span> <span class="fl">2</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<div class="figure" style="text-align: center">
-<img src="introduction-to-neurosurf_files/figure-html/show-neurosurface-image-1.neurosurface.png" class="r-plt" alt="Left hemisphere, lateral view, shaded by curvature: 0 (dark, sulcal fundi) to 1 (light, gyral crowns)." width="70%"><p class="caption">
-Left hemisphere, lateral view, shaded by curvature: 0 (dark, sulcal
-fundi) to 1 (light, gyral crowns).
-</p>
-</div>
-</div>
-<div class="section level3">
-<h3 id="loading-data-with-read_surf-optional-data-file">Loading Data with <code>read_surf</code> (Optional Data File)<a class="anchor" aria-label="anchor" href="#loading-data-with-read_surf-optional-data-file"></a>
-</h3>
-<p>If your data is stored in a separate file (e.g., AFNI
-<code>.1D.dset</code>, NIML <code>.niml.dset</code>), you can load both
-the geometry and the data using <code>read_surf</code>. Here we create a
-temporary <code>.1D.dset</code> file for demonstration.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># 1. Prepare sample data for a subset of nodes</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co"># R indices are 1-based; AFNI .1D files are 0-based</span></span>
-<span><span class="va">sample_nodes_indices_R</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span>, size <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
-<span><span class="va">sample_nodes_indices_0based</span> <span class="op">&lt;-</span> <span class="va">sample_nodes_indices_R</span> <span class="op">-</span> <span class="fl">1</span></span>
-<span><span class="va">sample_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span> </span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Min:</span>    <span style="color: #BBBB00;">1.598e-34</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Median:</span> <span style="color: #BBBB00;">9.935e-09</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Mean:</span>   <span style="color: #BBBB00;">0.1306</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Max:</span>    <span style="color: #BBBB00;">4</span></span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu">values</span><span class="op">(</span><span class="va">z</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 3.469452e-17 3.714030e-13 3.319658e-04 5.856271e-06 5.750386e-11</span></span>
+<span><span class="co">#&gt; [6] 2.544864e+00</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu">indices</span><span class="op">(</span><span class="va">z</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 1 2 3 4 5 6</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/geometry-methods.html">geometry</a></span><span class="op">(</span><span class="va">z</span><span class="op">)</span>, <span class="va">lh</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p>The values need not cover the whole surface. Data files often list
+only some vertices, and <code>indices</code> records which. This example
+writes such a file, in AFNI’s <code>.1D.dset</code> format, and reads it
+back with its geometry:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">some</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/NeuroSurface.html">NeuroSurface</a></span><span class="op">(</span><span class="va">lh</span>, indices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>, <span class="fl">500</span><span class="op">)</span>,</span>
+<span>                     data <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">500</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">stem</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"example"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/write_surf_data.html">write_surf_data</a></span><span class="op">(</span><span class="va">some</span>, <span class="va">stem</span>, hemi <span class="op">=</span> <span class="st">"lh"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># 2. Create a temporary file</span></span>
-<span><span class="va">temp_dset_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".1D.dset"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 3. Write data in AFNI .1D format (node_index value)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/write.table.html" class="external-link">write.table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">sample_nodes_indices_0based</span>, <span class="va">sample_data</span><span class="op">)</span>, </span>
-<span>            file <span class="op">=</span> <span class="va">temp_dset_file</span>, </span>
-<span>            row.names <span class="op">=</span> <span class="cn">FALSE</span>, </span>
-<span>            col.names <span class="op">=</span> <span class="cn">FALSE</span>, </span>
-<span>            sep <span class="op">=</span> <span class="st">" "</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># 4. Load geometry and the data from the temporary file</span></span>
-<span><span class="co">#    read_surf will match nodes in the file to the geometry</span></span>
-<span><span class="va">lh_surf_loaded</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_surf.html">read_surf</a></span><span class="op">(</span>surface_name <span class="op">=</span> <span class="va">white_lh_asc</span>, </span>
-<span>                                surface_data_name <span class="op">=</span> <span class="va">temp_dset_file</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Display summary of the loaded NeuroSurface</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/methods/show.html" class="external-link">show</a></span><span class="op">(</span><span class="va">lh_surf_loaded</span><span class="op">)</span></span>
+<span><span class="va">loaded</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_surf.html">read_surf</a></span><span class="op">(</span><span class="va">surface_file</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">stem</span>, <span class="st">"_lh.1D.dset"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">loaded</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #BBBBBB; background-color: #0000BB; font-weight: bold;"> NeuroSurface </span> </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB; font-weight: bold;">  Geometry &amp; Data Mapping:</span> </span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Hemisphere:</span>         <span style="color: #BBBB00;">lh</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Hemisphere:</span>       <span style="color: #BBBB00;">left</span></span></span>
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Total Vertices:</span>   <span style="color: #BBBB00;">642</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Vertices w/ Data:</span><span style="color: #BBBB00;">500</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Vertices w/ Data:</span> <span style="color: #BBBB00;">500</span></span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB; font-weight: bold;">  Data Summary:</span> </span></span>
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Min:</span>    <span style="color: #BBBB00;">-2.875</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Median:</span><span style="color: #BBBB00;">-0.06151</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Mean:</span>  <span style="color: #BBBB00;">-0.01223</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Max:</span>    <span style="color: #BBBB00;">3.266</span></span></span>
-<span></span>
-<span><span class="co"># Values loaded, and how many are non-zero (500, the sample size)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">lh_surf_loaded</span><span class="op">@</span><span class="va">data</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 500</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">lh_surf_loaded</span><span class="op">@</span><span class="va">data</span> <span class="op">!=</span> <span class="fl">0</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 500</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="accessing-neurosurface-properties">Accessing <code>NeuroSurface</code> Properties<a class="anchor" aria-label="anchor" href="#accessing-neurosurface-properties"></a>
-</h3>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># The geometry can be retrieved and matches the original</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/geometry-methods.html">geometry</a></span><span class="op">(</span><span class="va">lh_surf_data</span><span class="op">)</span>, <span class="va">lh_geom</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span></span>
-<span><span class="co"># The data vector, via the slot (lh_surf_data@data) or as.vector();</span></span>
-<span><span class="co"># its length and first few values</span></span>
-<span><span class="va">data_vec</span> <span class="op">&lt;-</span> <span class="va">lh_surf_data</span><span class="op">@</span><span class="va">data</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">data_vec</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 642</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">data_vec</span>, <span class="fl">5</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.1802186 0.8148318 0.1868353 0.5367108 0.3010823</span></span>
-<span></span>
-<span><span class="co"># The associated vertex indices</span></span>
-<span><span class="va">index_vec</span> <span class="op">&lt;-</span> <span class="fu">indices</span><span class="op">(</span><span class="va">lh_surf_data</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">index_vec</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 642</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">index_vec</span>, <span class="fl">5</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 1 2 3 4 5</span></span></code></pre></div>
-</div>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Median:</span> <span style="color: #BBBB00;">-0.06151</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Mean:</span>   <span style="color: #BBBB00;">-0.01223</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Max:</span>    <span style="color: #BBBB00;">3.266</span></span></span></code></pre></div>
+<p>Of the 642 vertices, 500 have data. Because the values are stored in
+the order of <code>indices</code>, find a vertex by its index and not by
+its position in the data:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">vertex</span> <span class="op">&lt;-</span> <span class="fu">indices</span><span class="op">(</span><span class="va">some</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>position <span class="op">=</span> <span class="fl">1</span>, vertex <span class="op">=</span> <span class="va">vertex</span><span class="op">)</span></span>
+<span><span class="co">#&gt; position   vertex </span></span>
+<span><span class="co">#&gt;        1      129</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>written <span class="op">=</span> <span class="fu">values</span><span class="op">(</span><span class="va">some</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>,</span>
+<span>  read <span class="op">=</span> <span class="fu">values</span><span class="op">(</span><span class="va">loaded</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">vertex</span>, <span class="fu">indices</span><span class="op">(</span><span class="va">loaded</span><span class="op">)</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt;    written       read </span></span>
+<span><span class="co">#&gt; -0.6086685 -0.6086685</span></span></code></pre></div>
+<p>Node numbers in AFNI files start at 0 and in R at 1.
+<code><a href="../reference/write_surf_data.html">write_surf_data()</a></code> and <code><a href="../reference/read_surf.html">read_surf()</a></code> convert
+between them.</p>
+<p><code><a href="../reference/read_surf.html">read_surf()</a></code> and <code><a href="../reference/read_surf_data.html">read_surf_data()</a></code> read
+values from AFNI <code>.1D.dset</code> and <code>.niml.dset</code>
+files. For other formats, read the values with another package and pass
+them to <code><a href="../reference/NeuroSurface.html">NeuroSurface()</a></code>. For a GIFTI map, for example:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">map</span> <span class="op">&lt;-</span> <span class="fu">gifti</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/gifti/man/readgii.html" class="external-link">readgii</a></span><span class="op">(</span><span class="st">"lh.func.gii"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/NeuroSurface.html">NeuroSurface</a></span><span class="op">(</span><span class="va">lh</span>, indices <span class="op">=</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>, data <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">map</span><span class="op">$</span><span class="va">data</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/as_surface_vector.html">as_surface_vector()</a></code> converts CIFTI data.</p>
 </div>
 <div class="section level2">
-<h2 id="neurosurfacevector-mapping-multiple-data-vectors">
-<code>NeuroSurfaceVector</code>: Mapping Multiple Data Vectors<a class="anchor" aria-label="anchor" href="#neurosurfacevector-mapping-multiple-data-vectors"></a>
+<h2 id="neurosurfacevector-several-values-per-vertex">
+<code>NeuroSurfaceVector</code>: several values per vertex<a class="anchor" aria-label="anchor" href="#neurosurfacevector-several-values-per-vertex"></a>
 </h2>
-<p>When you have multiple measurements per vertex (e.g., time series
-data, multiple features), the <code>NeuroSurfaceVector</code> class is
-used. It links a <em>matrix</em> of data to a
-<code>SurfaceGeometry</code>.</p>
-<p>It contains:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong><code>geometry</code></strong>: The associated
-<code>SurfaceGeometry</code> object.</li>
-<li>
-<strong><code>indices</code></strong>: An integer vector specifying
-<em>which</em> vertices have data (same as
-<code>NeuroSurface</code>).</li>
-<li>
-<strong><code>data</code></strong>: A <code>Matrix</code> (from the
-<code>Matrix</code> package, often sparse) where <em>rows</em>
-correspond to vertices (matching <code>indices</code>) and
-<em>columns</em> represent different measurements or time points.</li>
-</ol>
-<div class="section level3">
-<h3 id="creating-a-neurosurfacevector">Creating a <code>NeuroSurfaceVector</code><a class="anchor" aria-label="anchor" href="#creating-a-neurosurfacevector"></a>
-</h3>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Example matrix data: x, y, z coordinates as three 'features'</span></span>
-<span><span class="co"># Use all vertices</span></span>
-<span><span class="va">num_vertices</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">vertex_indices_vec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Create a dense matrix first</span></span>
-<span><span class="va">example_matrix_data</span> <span class="op">&lt;-</span> <span class="fu">coords</span><span class="op">(</span><span class="va">lh_geom</span><span class="op">)</span> </span>
-<span></span>
-<span><span class="co"># Convert to a Matrix object (can be sparse or dense)</span></span>
-<span><span class="va">example_matrix</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/Matrix/man/Matrix.html" class="external-link">Matrix</a></span><span class="op">(</span><span class="va">example_matrix_data</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Create the NeuroSurfaceVector</span></span>
-<span><span class="va">lh_surf_vec</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/NeuroSurfaceVector.html">NeuroSurfaceVector</a></span><span class="op">(</span>geometry <span class="op">=</span> <span class="va">lh_geom</span>,</span>
-<span>                                    indices <span class="op">=</span> <span class="va">vertex_indices_vec</span>,</span>
-<span>                                    mat <span class="op">=</span> <span class="va">example_matrix</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Display summary</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/methods/show.html" class="external-link">show</a></span><span class="op">(</span><span class="va">lh_surf_vec</span><span class="op">)</span></span>
+<p>A <code>NeuroSurfaceVector</code> holds a matrix with one row for
+every vertex of the mesh and one column per measurement, for example
+time points, subjects or contrasts. If only some vertices have data,
+<code>indices</code> says which rows hold it. Here the three columns are
+the vertex coordinates:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">xyz</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/NeuroSurfaceVector.html">NeuroSurfaceVector</a></span><span class="op">(</span><span class="va">lh</span>, indices <span class="op">=</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">lh</span><span class="op">)</span>, mat <span class="op">=</span> <span class="fu">coords</span><span class="op">(</span><span class="va">lh</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">xyz</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #BBBBBB; background-color: #0000BB; font-weight: bold;"> NeuroSurfaceVector </span> </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB; font-weight: bold;">  Geometry &amp; Data Mapping:</span> </span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Hemisphere:</span>         <span style="color: #BBBB00;">lh</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Hemisphere:</span>       <span style="color: #BBBB00;">left</span></span></span>
 <span><span class="co">#&gt;   <span style="color: #00BB00;">Total Vertices:</span>   <span style="color: #BBBB00;">642</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Vertices w/ Data:</span><span style="color: #BBBB00;">642</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Vertices w/ Data:</span> <span style="color: #BBBB00;">642</span></span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #0000BB; font-weight: bold;">  Data Matrix Information:</span> </span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Number of Vectors:</span><span style="color: #BBBB00;">3</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Data Dimensions:</span>  <span style="color: #BBBB00;">[642 rows x 3 cols]</span></span></span>
-<span><span class="co">#&gt;   <span style="color: #00BB00;">Matrix Class:</span>     <span style="color: #BBBB00;">dgeMatrix</span></span></span></code></pre></div>
-<p>Each column is a map over the same vertices, so a
-<code>NeuroSurfaceVector</code> reads naturally as small multiples: one
-panel per column. Here the columns are the RAS coordinates themselves,
-which also shows the axis directions. Positions are not effects, so they
-get a sequential palette rather than the red/blue statistic palette.
-Each column is rescaled to its own range, minimum dark and maximum
-light, and each panel is seen from a side where its axis lies across the
-picture: <em>x</em> from above, <em>y</em> and <em>z</em> from the
-side.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">xyz</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">lh_surf_vec</span><span class="op">@</span><span class="va">data</span><span class="op">)</span></span>
-<span><span class="va">rescaled</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">xyz</span>, <span class="fl">2</span>, <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="op">(</span><span class="va">v</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">cameras</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dorsal"</span>, <span class="st">"lateral"</span>, <span class="st">"lateral"</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Number of Vectors:</span> <span style="color: #BBBB00;">3</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Data Dimensions:</span>   <span style="color: #BBBB00;">[642 rows x 3 cols]</span></span></span>
+<span><span class="co">#&gt;   <span style="color: #00BB00;">Matrix Class:</span>      <span style="color: #BBBB00;">dgeMatrix</span></span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">xyz</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 642   3</span></span>
+<span><span class="fu">series</span><span class="op">(</span><span class="va">xyz</span>, <span class="fl">10</span><span class="op">)</span>     <span class="co"># all the values at vertex 10</span></span>
+<span><span class="co">#&gt; 3 x 1 Matrix of class "dgeMatrix"</span></span>
+<span><span class="co">#&gt;            [,1]</span></span>
+<span><span class="co">#&gt; [1,] -48.594086</span></span>
+<span><span class="co">#&gt; [2,] -23.064110</span></span>
+<span><span class="co">#&gt; [3,]  -8.115485</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">xyz</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">)</span>      <span class="co"># the second column</span></span>
+<span><span class="co">#&gt; [1]  -5.756156  10.942583 -35.324768 -73.917900  20.463083 -70.911591</span></span></code></pre></div>
+<p>Each column is a map on the same mesh, so one panel per column is a
+natural way to look at it. These values are positions, not effects, so
+they get a sequential palette, and each column is rescaled to run from 0
+to 1:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cameras</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dorsal"</span>, <span class="st">"lateral"</span>, <span class="st">"lateral"</span><span class="op">)</span></span>
 <span><span class="va">panels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="../reference/render_surface_rgba.html">render_surface_rgba</a></span><span class="op">(</span><span class="va">lh_geom</span>, <span class="va">rescaled</span><span class="op">[</span>, <span class="va">j</span><span class="op">]</span>, camera <span class="op">=</span> <span class="va">cameras</span><span class="op">[</span><span class="va">j</span><span class="op">]</span>,</span>
-<span>                      tail <span class="op">=</span> <span class="st">"positive"</span>, limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>                      palette <span class="op">=</span> <span class="fu">viridisLite</span><span class="fu">::</span><span class="fu"><a href="https://sjmgarnier.github.io/viridisLite/reference/viridis.html" class="external-link">viridis</a></span><span class="op">(</span><span class="fl">256</span><span class="op">)</span>,</span>
-<span>                      width <span class="op">=</span> <span class="fl">360</span>, height <span class="op">=</span> <span class="fl">260</span><span class="op">)</span></span>
+<span>  <span class="va">v</span> <span class="op">&lt;-</span> <span class="va">xyz</span><span class="op">[[</span><span class="va">j</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="fu"><a href="../reference/render_surface_rgba.html">render_surface_rgba</a></span><span class="op">(</span><span class="va">lh</span>, <span class="op">(</span><span class="va">v</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/diff.html" class="external-link">diff</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                      camera <span class="op">=</span> <span class="va">cameras</span><span class="op">[</span><span class="va">j</span><span class="op">]</span>, tail <span class="op">=</span> <span class="st">"positive"</span>,</span>
+<span>                      limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>, palette <span class="op">=</span> <span class="fu">viridisLite</span><span class="fu">::</span><span class="fu"><a href="https://sjmgarnier.github.io/viridisLite/reference/viridis.html" class="external-link">viridis</a></span><span class="op">(</span><span class="fl">256</span><span class="op">)</span>,</span>
+<span>                      width <span class="op">=</span> <span class="fl">480</span>, height <span class="op">=</span> <span class="fl">340</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/surface_panels.html">surface_panels</a></span><span class="op">(</span><span class="va">panels</span>, legend <span class="op">=</span> <span class="cn">FALSE</span>, labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"x: lateral (dark) to medial"</span>, <span class="st">"y: posterior (dark) to anterior"</span>,</span>
-<span>  <span class="st">"z: inferior (dark) to superior"</span></span>
-<span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/surface_panels.html">surface_panels</a></span><span class="op">(</span><span class="va">panels</span>, legend <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>               labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"x: left to right"</span>, <span class="st">"y: back to front"</span>,</span>
+<span>                          <span class="st">"z: bottom to top"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="introduction-to-neurosurf_files/figure-html/show-neurosurfacevector-1.png" class="r-plt" alt="Columns of the NeuroSurfaceVector on the left hemisphere: x seen from above (anterior at top), y and z from the lateral side (anterior at left). Each column runs from its minimum (dark purple) to its maximum (yellow)." width="672"><p class="caption">
-Columns of the NeuroSurfaceVector on the left hemisphere: x seen from
-above (anterior at top), y and z from the lateral side (anterior at
-left). Each column runs from its minimum (dark purple) to its maximum
-(yellow).
+<img src="introduction-to-neurosurf_files/figure-html/show-neurosurfacevector-1.png" class="r-plt" alt="Three views of the left hemisphere coloured from purple to yellow: x increases towards the midline, y towards the front and z towards the top." width="672"><p class="caption">
+The three columns on the left hemisphere: x from above (front of the
+brain at the top), y and z from the side (front at the left). Dark
+purple is each column’s minimum and yellow its maximum.
 </p>
 </div>
 </div>
-<div class="section level3">
-<h3 id="accessing-neurosurfacevector-properties">Accessing <code>NeuroSurfaceVector</code> Properties<a class="anchor" aria-label="anchor" href="#accessing-neurosurfacevector-properties"></a>
-</h3>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># The geometry matches the original</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="fu"><a href="../reference/geometry-methods.html">geometry</a></span><span class="op">(</span><span class="va">lh_surf_vec</span><span class="op">)</span>, <span class="va">lh_geom</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span></span>
-<span><span class="co"># The data matrix (sparse Matrix slot, or as.matrix()); its dimensions</span></span>
-<span><span class="va">data_mat</span> <span class="op">&lt;-</span> <span class="va">lh_surf_vec</span><span class="op">@</span><span class="va">data</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">data_mat</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 642   3</span></span>
-<span></span>
-<span><span class="co"># Matrix indexing: one vertex (row), or one column across vertices</span></span>
-<span><span class="va">data_mat</span><span class="op">[</span><span class="fl">10</span>, <span class="op">]</span></span>
-<span><span class="co">#&gt; [1] -48.594086 -23.064110  -8.115485</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">data_mat</span><span class="op">[</span>, <span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1]  -5.756156  10.942583 -35.324768 -73.917900  20.463083 -70.911591</span></span>
-<span></span>
-<span><span class="co"># The associated vertex indices</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu">indices</span><span class="op">(</span><span class="va">lh_surf_vec</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 642</span></span></code></pre></div>
-</div>
-</div>
 <div class="section level2">
-<h2 id="specialized-neurosurface-classes">Specialized NeuroSurface Classes<a class="anchor" aria-label="anchor" href="#specialized-neurosurface-classes"></a>
+<h2 id="classes-that-carry-their-own-colours">Classes that carry their own colours<a class="anchor" aria-label="anchor" href="#classes-that-carry-their-own-colours"></a>
 </h2>
-<p><code>neurosurf</code> also provides specialized classes that inherit
-from <code>NeuroSurface</code> and add features primarily for
-visualization:</p>
+<p>Three classes extend <code>NeuroSurface</code> with display settings,
+which <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> uses:</p>
 <ul>
 <li>
-<strong><code>LabeledNeuroSurface</code></strong>: Associates
-categorical labels and corresponding colors with vertices (useful for
-atlases or parcellations). Contains <code>labels</code> and
-<code>cols</code> slots.</li>
+<code>LabeledNeuroSurface</code> holds a label and a colour for each
+region, for atlases and parcellations.</li>
 <li>
-<strong><code>ColorMappedNeuroSurface</code></strong>: Stores data
-along with a specific colormap (<code>cmap</code>), data range
-(<code>irange</code>), and thresholds (<code>thresh</code>) to
-pre-define how the data should be visualized.</li>
+<code>ColorMappedNeuroSurface</code> holds a colour map, a data
+range and a threshold.</li>
 <li>
-<strong><code>VertexColoredNeuroSurface</code></strong>: Stores
-specific hex color codes directly for each vertex (<code>colors</code>
-slot), bypassing data mapping.</li>
+<code>VertexColoredNeuroSurface</code> holds one colour per
+vertex.</li>
 </ul>
-<p>These classes facilitate plotting with pre-set visual parameters
-using the <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> method discussed in the <a href="https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html">Displaying
-surfaces with RGL</a> article.</p>
 </div>
 <div class="section level2">
-<h2 id="next-steps">Next Steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
-<p>Now that you understand the core data structures, explore the
-visualization vignettes:</p>
 <ul>
-<li>the <a href="https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html">Displaying
-surfaces with RGL</a> article — render surfaces with RGL, overlay data,
-and snapshot to PNG.</li>
 <li>
-<code><a href="../articles/interactive-surfaces.html">vignette("interactive-surfaces")</a></code> — create interactive
-HTML widgets with <code><a href="../reference/surfwidget-methods.html">surfwidget()</a></code>.</li>
+<code><a href="../articles/surface-figures.html">vignette("surface-figures")</a></code> makes static figures for
+papers.</li>
 <li>
-<code><a href="../articles/surface-figures.html">vignette("surface-figures")</a></code> — build publication-quality
-multi-view figures with <code><a href="../reference/surface_figure.html">surface_figure()</a></code>.</li>
+<code><a href="../articles/interactive-surfaces.html">vignette("interactive-surfaces")</a></code> puts interactive
+viewers in reports and Shiny apps.</li>
+<li>
+<a href="https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html">Displaying
+surfaces with RGL</a> explores surfaces from an R session.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

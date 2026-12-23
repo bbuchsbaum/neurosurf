@@ -90,14 +90,14 @@ print(mapped_surf)
 #>  NeuroSurface  
 #> 
 #>   Geometry & Data Mapping: 
-#>   Hemisphere:         lh
+#>   Hemisphere:       left
 #>   Total Vertices:   642
-#>   Vertices w/ Data:642
+#>   Vertices w/ Data: 642
 #> 
 #>   Data Summary: 
 #>   Min:    -2.81
-#>   Median:-0.02167
-#>   Mean:  0.004774
+#>   Median: -0.02167
+#>   Mean:   0.004774
 #>   Max:    3.241
 #> 
 

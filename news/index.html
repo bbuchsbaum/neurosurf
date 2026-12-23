@@ -18,10 +18,11 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/introduction-to-neurosurf.html">Introduction to NeuroSurf Data Structures</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/introduction-to-neurosurf.html">Introduction to neurosurf data structures</a></li>
+    <li><a class="dropdown-item" href="../articles/surface-figures.html">Publication-quality surface figures</a></li>
+    <li><a class="dropdown-item" href="../articles/interactive-surfaces.html">Interactive surface viewers for reports and apps</a></li>
     <li><a class="dropdown-item" href="../articles/displaying-surfaces.html">Displaying Surfaces with RGL</a></li>
-    <li><a class="dropdown-item" href="../articles/interactive-surfaces.html">Build bilateral interactive surface reports</a></li>
-    <li><a class="dropdown-item" href="../articles/surface-figures.html">Publication-quality continuous surface figures</a></li>
+    <li><a class="dropdown-item" href="../articles/embedding-surfaces.html">Embedding a surface viewer in a web page</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -70,6 +71,7 @@
 <h3 id="other-changes-0-2-0">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-0-2-0"></a></h3>
 <ul><li><p>Neighbour searches, smoothing, searchlights and volume sampling are much faster on large meshes. Smoothing 10,242 vertices takes hundredths of a second instead of seconds.</p></li>
 <li><p><code><a href="../reference/surfwidget-methods.html">surfwidget()</a></code> rejects unknown arguments. Numeric operands of surface arithmetic must be single values or match the data.</p></li>
+<li><p>Printed summaries of surface data line up, and name the hemisphere as <code>left</code> or <code>right</code>.</p></li>
 <li><p><code>map_values()</code> accepts named lists, <code>[</code> on a <code>NeuroSurfaceVector</code> honours <code>drop</code>, and <code><a href="../reference/view_surface.html">view_surface()</a></code> accepts a camera matrix as <code>viewpoint</code>.</p></li>
 <li><p>Loading the package leaves an <code>rgl.useNULL</code> option you have set alone.</p></li>
 <li><p><code>plyr</code> and <code>stringr</code> are no longer dependencies.</p></li>

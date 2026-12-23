@@ -26,20 +26,19 @@ refine <- function(geometry) {
 std8 <- load_fsaverage_std8("smoothwm")
 left <- refine(std8$lh)
 right <- refine(std8$rh)
-inflated_lh <- refine(load_fsaverage_std8("inflated")$lh)
 anatomy <- curvature(left)
 ```
 
-For values, two smooth clusters of opposite sign stand in for a
-statistic map. Each is placed at a surface coordinate and falls off with
-distance over the inflated surface, which follows the cortical sheet:
+Two smooth clusters of opposite sign stand in for a statistic map. Each
+has its peak at the vertex nearest a coordinate and falls off with
+geodesic distance, the distance along the cortical sheet:
 
 ``` r
 
 blob <- function(centre, peak, width = 15) {
-  seed <- which.min(colSums((t(coords(left)) - centre)^2))
-  xyz <- coords(inflated_lh)
-  peak * exp(-colSums((t(xyz) - xyz[seed, ])^2) / (2 * width^2))
+  seed <- find_nearest_vertex(left, centre)
+  distance <- geodesic_distances(left, sources = seed, targets = nodes(left))
+  peak * exp(-distance^2 / (2 * width^2))
 }
 vertex_values <- blob(c(-45, -60, 20), 3) +  # parietal, positive
   blob(c(-55, -20, 0), -2.5)                 # temporal, negative
@@ -50,18 +49,18 @@ vertex_values <- blob(c(-45, -60, 20), 3) +  # parietal, positive
 [`view_surface()`](https://bbuchsbaum.github.io/neurosurf/reference/view_surface.md)
 draws into the current RGL device when `new_window = FALSE`. This helper
 gives each example a private NULL device, returns the scene as a WebGL
-widget, and closes the device even if the plotting call fails. In an
-interactive session, use
+widget with a text description, and closes the device even if the
+plotting call fails. In an interactive session, use
 [`rgl::open3d()`](https://dmurdoch.github.io/rgl/dev/reference/open3d.html)
 to get a desktop window instead.
 
 ``` r
 
-with_rgl_scene <- function(code) {
+with_rgl_scene <- function(alt, code) {
   device <- rgl::open3d(useNULL = TRUE)
   on.exit(rgl::close3d(device), add = TRUE)
   force(code)
-  rgl::rglwidget()
+  rgl::rglwidget(altText = alt)
 }
 ```
 
@@ -73,6 +72,7 @@ that base colour.
 ``` r
 
 with_rgl_scene(
+  "Left hemisphere, lateral view, shaded by curvature",
   view_surface(left, viewpoint = "lateral", zoom = 0.7,
                new_window = FALSE)
 )
@@ -91,6 +91,7 @@ another.
 ``` r
 
 with_rgl_scene(
+  "Left hemisphere with a red parietal and a blue temporal cluster",
   view_surface(left, vals = vertex_values, irange = c(-3, 3),
                thresh = c(-1, 1), viewpoint = "lateral", zoom = 0.7,
                new_window = FALSE)
@@ -103,11 +104,9 @@ banks hidden from this view, so their edges look clipped; statistical
 maps are usually shown on the inflated surface, as in
 [Publication-quality surface
 figures](https://bbuchsbaum.github.io/neurosurf/articles/surface-figures.html).
+
 For a static figure with a colour key, use
-[`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md).
-It renders the same values with the CPU renderer, which interpolates
-within each triangle, so its lighting and colour mapping do not depend
-on RGL.
+[`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md):
 
 ``` r
 
@@ -115,25 +114,31 @@ figure <- surface_figure(
   lh = left, values = vertex_values, anatomy = anatomy,
   views = "lateral", threshold = 1, limits = c(-3, 3),
   alpha_ramp = 0.25, legend_title = "value",
-  panel_width = 680, panel_height = 400, antialias = 2
+  panel_width = 1360, panel_height = 800, antialias = 2
 )
 ```
 
-![](displaying-surfaces_files/figure-html/overlay-image-1.overlay.png)
+![Lateral view of a grey folded left hemisphere with a red parietal
+cluster, a blue temporal cluster and a colour key from -3 to
+3.](displaying-surfaces_files/figure-html/overlay-image-1.overlay.png)
+
+The same map drawn by
+[`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md).
 
 ## Vertex colours
 
 `vert_clrs` supplies one explicit colour per vertex and overrides scalar
 colour mapping, for example to show a parcellation. Here the anterior
-half of the hemisphere (positive y) is green and the posterior half
-purple. `alpha` blends these colours with the curvature shading beneath,
-so the folds stay visible.
+half of the hemisphere, split at the median y coordinate, is green and
+the posterior half purple. `alpha` blends these colours with the
+curvature shading beneath, so the folds stay visible.
 
 ``` r
 
 y <- coords(left)[, 2]
 halves <- ifelse(y > median(y), "#1b7837", "#762a83")
 with_rgl_scene(
+  "Left hemisphere, front half green and back half purple",
   view_surface(left, vert_clrs = halves, alpha = 0.6,
                viewpoint = "lateral", zoom = 0.7, new_window = FALSE)
 )
@@ -152,7 +157,7 @@ top.
 
 ``` r
 
-with_rgl_scene({
+with_rgl_scene("Both hemispheres from above", {
   view_surface(left, viewpoint = "dorsal", offset = c(-5, 0, 0),
                new_window = FALSE)
   view_surface(right, viewpoint = "dorsal", offset = c(5, 0, 0),
@@ -186,6 +191,7 @@ peaks <- data.frame(
   radius = 2.5, color = "#1f2933"
 )
 with_rgl_scene(
+  "Left hemisphere with a dark marker on the peak of each cluster",
   plot(surface, irange = c(-3, 3), thresh = c(-1, 1),
        spheres = peaks,
        spheres_as_vertices = TRUE, viewpoint = "lateral", zoom = 0.7,
@@ -231,7 +237,12 @@ panels <- lapply(steps, function(x) {
 surface_panels(panels, legend_title = "value")
 ```
 
-![](displaying-surfaces_files/figure-html/activation-panels-1.png)
+![Three lateral views. The noisy map is speckled red and blue; the
+smoothed map shows one red and one blue cluster with a few specks; the
+last shows only the two
+clusters.](displaying-surfaces_files/figure-html/activation-panels-1.png)
+
+The noisy map, after smoothing, and after removing small clusters.
 
 [`surface_montage()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_montage.md)
 lays out RGL snapshots the same way; it needs a rendering backend, so it
@@ -262,9 +273,9 @@ For browser-free PNG output, use
 [`surface_figure()`](https://bbuchsbaum.github.io/neurosurf/reference/surface_figure.md)
 or
 [`render_surface_rgba()`](https://bbuchsbaum.github.io/neurosurf/reference/render_surface_rgba.md).
-For interactive reports with several selectable maps, see [Build
-bilateral interactive surface
-reports](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.html).
+For interactive reports with several selectable maps, see [Interactive
+surface viewers for reports and
+apps](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.html).
 
 The bundled templates retain the FreeSurfer terms in
 `system.file("extdata", "LICENSE-FreeSurfer.txt", package = "neurosurf")`.

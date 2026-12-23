@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Publication-quality continuous surface figures • neurosurf</title>
+<title>Publication-quality surface figures • neurosurf</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<script src="../extra.js"></script><meta property="og:title" content="Publication-quality continuous surface figures">
+<script src="../extra.js"></script><meta property="og:title" content="Publication-quality surface figures">
 <link href="../albers.css" rel="stylesheet">
 <script>window.albersdownDefaults = window.albersdownDefaults || { family: "red", preset: "homage", style: "minimal" };</script><script src="../albers.js"></script>
 </head>
@@ -35,10 +35,11 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/introduction-to-neurosurf.html">Introduction to NeuroSurf Data Structures</a></li>
+<li><a class="dropdown-item" href="../articles/introduction-to-neurosurf.html">Introduction to neurosurf data structures</a></li>
+    <li><a class="dropdown-item" href="../articles/surface-figures.html">Publication-quality surface figures</a></li>
+    <li><a class="dropdown-item" href="../articles/interactive-surfaces.html">Interactive surface viewers for reports and apps</a></li>
     <li><a class="dropdown-item" href="../articles/displaying-surfaces.html">Displaying Surfaces with RGL</a></li>
-    <li><a class="dropdown-item" href="../articles/interactive-surfaces.html">Build bilateral interactive surface reports</a></li>
-    <li><a class="dropdown-item" href="../articles/surface-figures.html">Publication-quality continuous surface figures</a></li>
+    <li><a class="dropdown-item" href="../articles/embedding-surfaces.html">Embedding a surface viewer in a web page</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -61,11 +62,11 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Publication-quality continuous surface figures</h1>
-                        <h4 data-toc-skip class="author">neurosurf
-authors</h4>
+      <h1>Publication-quality surface figures</h1>
+                        <h4 data-toc-skip class="author">Bradley
+Buchsbaum</h4>
             
-            <h4 data-toc-skip class="date">2026-12-22</h4>
+            <h4 data-toc-skip class="date">2026-12-23</h4>
       
       <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neurosurf/blob/master/vignettes/surface-figures.Rmd" class="external-link"><code>vignettes/surface-figures.Rmd</code></a></small>
       <div class="d-none name"><code>surface-figures.Rmd</code></div>
@@ -73,218 +74,201 @@ authors</h4>
 
     
     
-<script>document.addEventListener("DOMContentLoaded",function(){document.body.classList.remove("palette-red","palette-lapis","palette-ochre","palette-teal","palette-green","palette-violet","preset-homage","preset-interaction","preset-study","preset-structural","preset-adobe","preset-midnight");document.body.classList.add("palette-teal","preset-homage");});</script><p>You have a continuous value at every cortical vertex–for example a
-<em>t</em>, <em>z</em>, thickness, or connectivity map–and need a static
-figure that remains scientifically interpretable after thresholding. The
-important distinction is that the value is a <strong>field on a triangle
-mesh</strong>, not a parcel label. A polished figure should therefore
-interpolate the scalar within each triangle, test visibility with a real
-depth buffer, and add anatomy without drawing atlas or occlusion lines
-over the result.</p>
-<p>Two functions cover this task. <code><a href="../reference/surface_figure.html">surface_figure()</a></code> renders
-both hemispheres from several views and returns one finished figure with
-a shared colour bar; <code><a href="../reference/write_surface_figure.html">write_surface_figure()</a></code> writes it to
-PNG. Underneath it, <code><a href="../reference/render_surface_rgba.html">render_surface_rgba()</a></code> is the
-deterministic, headless single-panel primitive: it returns an RGBA
-raster plus diagnostic buffers and provenance, and
-<code><a href="../reference/write_surface_rgba.html">write_surface_rgba()</a></code> writes one panel to PNG. Both run
-identically in CI, on a cluster, and on a laptop, with no OpenGL and no
-browser.</p>
-<div class="section level2">
-<h2 id="what-are-the-inputs">What are the inputs?<a class="anchor" aria-label="anchor" href="#what-are-the-inputs"></a>
-</h2>
-<p>You need a display geometry and one numeric value per vertex. For
-anatomical context, use sulcal depth or curvature from the same subject
-or template rather than curvature computed on the inflated display
-shape. Sulci render darker than gyri; the renderer detects whether a
-metric is larger in sulci (as FreeSurfer <code>sulc</code> and
-<code>curv</code> are) and orients it accordingly.</p>
-<p>The package bundles the fsaverage5 template (10,242 vertices per
-hemisphere) with its sulcal depth, so this example runs offline.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">inflated</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage.html">load_fsaverage</a></span><span class="op">(</span><span class="st">"fsaverage5"</span>, <span class="st">"inflated"</span><span class="op">)</span></span>
-<span><span class="va">white</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage.html">load_fsaverage</a></span><span class="op">(</span><span class="st">"fsaverage5"</span>, <span class="st">"white"</span><span class="op">)</span></span>
-<span><span class="va">sulc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage_sulc.html">load_fsaverage_sulc</a></span><span class="op">(</span><span class="st">"fsaverage5"</span><span class="op">)</span></span></code></pre></div>
-<p>Here smooth clusters stand in for your measured statistic. Each is
-placed at a white-surface coordinate and falls off with distance
-measured over the inflated surface, which follows the cortical sheet
-instead of cutting across neighbouring sulcal banks. Widths differ
-between clusters and peaks differ between hemispheres, as real effects
-do. The renderer treats the result like any other vertex-wise numeric
-vector.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">example_statistic</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">hemi</span>, <span class="va">side</span>, <span class="va">peaks</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">cluster</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">centre</span>, <span class="va">peak</span>, <span class="va">width</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="va">seed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.min</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/Matrix/man/colSums-methods.html" class="external-link">colSums</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu">coords</span><span class="op">(</span><span class="va">white</span><span class="op">[[</span><span class="va">hemi</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span> <span class="op">-</span> <span class="va">centre</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span>    <span class="va">xyz</span> <span class="op">&lt;-</span> <span class="fu">coords</span><span class="op">(</span><span class="va">inflated</span><span class="op">[[</span><span class="va">hemi</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
-<span>    <span class="va">peak</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/pkg/Matrix/man/colSums-methods.html" class="external-link">colSums</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">xyz</span><span class="op">)</span> <span class="op">-</span> <span class="va">xyz</span><span class="op">[</span><span class="va">seed</span>, <span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">width</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="op">}</span></span>
-<span>  <span class="co"># Inferior parietal, middle frontal, superior temporal and posterior</span></span>
-<span>  <span class="co"># cingulate clusters</span></span>
-<span>  <span class="fu">cluster</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">45</span> <span class="op">*</span> <span class="va">side</span>, <span class="op">-</span><span class="fl">60</span>, <span class="fl">20</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, <span class="fl">12</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu">cluster</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span> <span class="op">*</span> <span class="va">side</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span>, <span class="fl">9</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu">cluster</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">55</span> <span class="op">*</span> <span class="va">side</span>, <span class="op">-</span><span class="fl">20</span>, <span class="fl">0</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span>, <span class="fl">8</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu">cluster</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span> <span class="op">*</span> <span class="va">side</span>, <span class="op">-</span><span class="fl">46</span>, <span class="fl">22</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span>, <span class="fl">11</span><span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span></span>
-<span><span class="va">stat_lh</span> <span class="op">&lt;-</span> <span class="fu">example_statistic</span><span class="op">(</span><span class="st">"lh"</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">3</span>, <span class="op">-</span><span class="fl">3.5</span>, <span class="op">-</span><span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">stat_rh</span> <span class="op">&lt;-</span> <span class="fu">example_statistic</span><span class="op">(</span><span class="st">"rh"</span>, <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">3.5</span>, <span class="op">-</span><span class="fl">2.5</span>, <span class="op">-</span><span class="fl">3.5</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The non-cortical medial wall should never carry statistical colour,
-so the figures below also pass a cortex mask, one logical value per
-vertex. For a subject, read it from FreeSurfer’s
-<code>?h.cortex.label</code>. For the bundled template,
-<code><a href="../reference/load_fsaverage_cortex.html">load_fsaverage_cortex()</a></code> returns the same domain from
-FreeSurfer’s Destrieux parcellation: every vertex except the medial
-wall.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cortex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage_cortex.html">load_fsaverage_cortex</a></span><span class="op">(</span><span class="st">"fsaverage5"</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="how-do-you-render-one-thresholded-view">How do you render one thresholded view?<a class="anchor" aria-label="anchor" href="#how-do-you-render-one-thresholded-view"></a>
-</h2>
-<p>Choose the threshold and colour limits as scientific inputs. In this
-example, the colour scale stays fixed at <code>[-4, 4]</code>, while an
-opacity ramp softens only the visual transition immediately above
-<code>|z| = 1.5</code>.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">lh_lateral</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/render_surface_rgba.html">render_surface_rgba</a></span><span class="op">(</span></span>
-<span>  <span class="va">inflated</span><span class="op">$</span><span class="va">lh</span>,</span>
-<span>  vertex_values <span class="op">=</span> <span class="va">stat_lh</span>,</span>
-<span>  anatomy_metric <span class="op">=</span> <span class="va">sulc</span><span class="op">$</span><span class="va">lh</span>,</span>
-<span>  cortex_mask <span class="op">=</span> <span class="va">cortex</span><span class="op">$</span><span class="va">lh</span>,</span>
-<span>  camera <span class="op">=</span> <span class="st">"lateral"</span>,</span>
-<span>  threshold <span class="op">=</span> <span class="fl">1.5</span>,</span>
-<span>  tail <span class="op">=</span> <span class="st">"two_sided"</span>,</span>
-<span>  limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span><span class="op">)</span>,</span>
-<span>  alpha_ramp <span class="op">=</span> <span class="fl">0.25</span>,</span>
-<span>  antialias <span class="op">=</span> <span class="fl">3</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<div class="figure" style="text-align: center">
-<img src="surface-figures_files/figure-html/show-one-view-1.-cpu-lh-lateral.png" class="r-plt" alt="Left hemisphere, lateral view. Two-sided *z*; |*z*| &amp;lt; 1.5 is not drawn; colour limits &amp;plusmn;4, blue negative, red positive. The four-view figure below carries the key." width="80%"><p class="caption">
-Left hemisphere, lateral view. Two-sided <em>z</em>; |<em>z</em>| &lt;
-1.5 is not drawn; colour limits ±4, blue negative, red positive. The
-four-view figure below carries the key.
+<script>document.addEventListener("DOMContentLoaded",function(){document.body.classList.remove("palette-red","palette-lapis","palette-ochre","palette-teal","palette-green","palette-violet","preset-homage","preset-interaction","preset-study","preset-structural","preset-adobe","preset-midnight");document.body.classList.add("palette-teal","preset-homage");});</script><p>You have a value at every cortical vertex, such as a <em>t</em> or
+<em>z</em> statistic, thickness or connectivity, and need a static
+figure for a paper. <code><a href="../reference/surface_figure.html">surface_figure()</a></code> draws both hemispheres
+from several views with one colour scale, and
+<code><a href="../reference/write_surface_figure.html">write_surface_figure()</a></code> saves the result as a PNG:</p>
+<div class="figure">
+<img src="surface-figures_files/figure-html/show-four-views-1.-cpu-four-views.png" class="r-plt" alt="Four views of inflated grey hemispheres, left and right, lateral and medial. Red clusters lie in parietal and frontal cortex and blue clusters in temporal and posterior cingulate cortex, with a colour key from -4 to 4 that has a gap between -1.5 and 1.5." width="100%"><p class="caption">
+The figure this vignette builds: fsaverage5 inflated surfaces, lateral
+(top) and medial (bottom) views. |<em>z</em>| &lt; 1.5 is not coloured,
+and colour fades in over the next 0.25.
 </p>
 </div>
-<p>The colour at each covered sample comes from the barycentrically
-interpolated scalar. Thresholding and palette mapping happen after that
-interpolation, so a threshold boundary may cross a triangle instead of
-jumping from one mesh edge to the next. The per-sample z-buffer
-independently decides which folded surface fragment is visible.</p>
-<p>Surfaces are lit with interpolated normals, so cortical form reads
-without drawn outlines, and the overlay keeps its colour-bar colour to
-within a few percent at any viewing angle. Coarse meshes are subdivided
-for display (<code>subdivide = "auto"</code>); the subdivision keeps
-every original vertex value and never creates a suprathreshold region
-that linear interpolation would not.</p>
+<p>The renderer needs no OpenGL and no browser, so the same code gives
+the same figure on a laptop, on a cluster and in continuous
+integration.</p>
+<div class="section level2">
+<h2 id="what-do-you-need">What do you need?<a class="anchor" aria-label="anchor" href="#what-do-you-need"></a>
+</h2>
+<ul>
+<li>
+<strong>A surface to draw on</strong>, one per hemisphere. Inflated
+surfaces show the sulci as well as the gyri.</li>
+<li>
+<strong>One value per vertex</strong> for each hemisphere.</li>
+<li>
+<strong>Sulcal depth or curvature</strong> for the grey anatomy.
+Take it from the same subject or template; curvature computed on the
+inflated surface does not show the folds.</li>
+<li>
+<strong>A cortex mask</strong>, one logical value per vertex, to
+keep colour off the medial wall.</li>
+</ul>
+<p>The package includes all of these except the values for the
+fsaverage5 template, which has 10,242 vertices per hemisphere:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://bbuchsbaum.github.io/neurosurf/">neurosurf</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">inflated</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage.html">load_fsaverage</a></span><span class="op">(</span><span class="st">"fsaverage5"</span>, <span class="st">"inflated"</span><span class="op">)</span></span>
+<span><span class="va">white</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage.html">load_fsaverage</a></span><span class="op">(</span><span class="st">"fsaverage5"</span>, <span class="st">"white"</span><span class="op">)</span></span>
+<span><span class="va">sulc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage_sulc.html">load_fsaverage_sulc</a></span><span class="op">(</span><span class="st">"fsaverage5"</span><span class="op">)</span></span>
+<span><span class="va">cortex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_fsaverage_cortex.html">load_fsaverage_cortex</a></span><span class="op">(</span><span class="st">"fsaverage5"</span><span class="op">)</span></span></code></pre></div>
+<p>Smooth clusters stand in for your statistic. Each has its peak at the
+vertex nearest a white-surface coordinate and falls off with
+straight-line distance on the inflated surface:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cluster</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">hemi</span>, <span class="va">centre</span>, <span class="va">peak</span>, <span class="va">width</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">seed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/find_nearest_vertex.html">find_nearest_vertex</a></span><span class="op">(</span><span class="va">white</span><span class="op">[[</span><span class="va">hemi</span><span class="op">]</span><span class="op">]</span>, <span class="va">centre</span><span class="op">)</span></span>
+<span>  <span class="va">xyz</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu">coords</span><span class="op">(</span><span class="va">inflated</span><span class="op">[[</span><span class="va">hemi</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">peak</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/pkg/Matrix/man/colSums-methods.html" class="external-link">colSums</a></span><span class="op">(</span><span class="op">(</span><span class="va">xyz</span> <span class="op">-</span> <span class="va">xyz</span><span class="op">[</span>, <span class="va">seed</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="va">width</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">example_statistic</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">hemi</span>, <span class="va">side</span>, <span class="va">peaks</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu">cluster</span><span class="op">(</span><span class="va">hemi</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">45</span> <span class="op">*</span> <span class="va">side</span>, <span class="op">-</span><span class="fl">60</span>, <span class="fl">20</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, <span class="fl">12</span><span class="op">)</span> <span class="op">+</span>   <span class="co"># inferior parietal</span></span>
+<span>    <span class="fu">cluster</span><span class="op">(</span><span class="va">hemi</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span> <span class="op">*</span> <span class="va">side</span>, <span class="fl">20</span>, <span class="fl">30</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span>, <span class="fl">9</span><span class="op">)</span> <span class="op">+</span>   <span class="co"># middle frontal</span></span>
+<span>    <span class="fu">cluster</span><span class="op">(</span><span class="va">hemi</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">55</span> <span class="op">*</span> <span class="va">side</span>, <span class="op">-</span><span class="fl">20</span>, <span class="fl">0</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span>, <span class="fl">8</span><span class="op">)</span> <span class="op">+</span>   <span class="co"># superior temporal</span></span>
+<span>    <span class="fu">cluster</span><span class="op">(</span><span class="va">hemi</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span> <span class="op">*</span> <span class="va">side</span>, <span class="op">-</span><span class="fl">46</span>, <span class="fl">22</span><span class="op">)</span>, <span class="va">peaks</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span>, <span class="fl">11</span><span class="op">)</span>    <span class="co"># posterior cingulate</span></span>
+<span><span class="op">}</span></span>
+<span></span>
+<span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  lh <span class="op">=</span> <span class="fu">example_statistic</span><span class="op">(</span><span class="st">"lh"</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">3</span>, <span class="op">-</span><span class="fl">3.5</span>, <span class="op">-</span><span class="fl">3</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  rh <span class="op">=</span> <span class="fu">example_statistic</span><span class="op">(</span><span class="st">"rh"</span>, <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">3.5</span>, <span class="op">-</span><span class="fl">2.5</span>, <span class="op">-</span><span class="fl">3.5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="how-do-you-build-the-four-canonical-views">How do you build the four canonical views?<a class="anchor" aria-label="anchor" href="#how-do-you-build-the-four-canonical-views"></a>
+<h2 id="how-do-you-draw-the-whole-figure">How do you draw the whole figure?<a class="anchor" aria-label="anchor" href="#how-do-you-draw-the-whole-figure"></a>
 </h2>
-<p><code><a href="../reference/surface_figure.html">surface_figure()</a></code> renders every hemisphere-view
-combination with one shared threshold, colour limit, and palette, and
-adds the colour bar. The camera contract is explicit:
-<code>camera_mode = "canonical"</code> is strict orthographic output,
-while <code>"presentation"</code> adds a small declared obliquity.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<p>Choose the threshold and the colour limits from your analysis, and
+state both in the caption. Every panel uses the same ones:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">figure</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/surface_figure.html">surface_figure</a></span><span class="op">(</span></span>
 <span>  lh <span class="op">=</span> <span class="va">inflated</span><span class="op">$</span><span class="va">lh</span>,</span>
 <span>  rh <span class="op">=</span> <span class="va">inflated</span><span class="op">$</span><span class="va">rh</span>,</span>
-<span>  values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>lh <span class="op">=</span> <span class="va">stat_lh</span>, rh <span class="op">=</span> <span class="va">stat_rh</span><span class="op">)</span>,</span>
+<span>  values <span class="op">=</span> <span class="va">z</span>,</span>
 <span>  anatomy <span class="op">=</span> <span class="va">sulc</span>,</span>
 <span>  cortex_mask <span class="op">=</span> <span class="va">cortex</span>,</span>
 <span>  views <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lateral"</span>, <span class="st">"medial"</span><span class="op">)</span>,</span>
 <span>  threshold <span class="op">=</span> <span class="fl">1.5</span>,</span>
-<span>  tail <span class="op">=</span> <span class="st">"two_sided"</span>,</span>
 <span>  limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span><span class="op">)</span>,</span>
 <span>  alpha_ramp <span class="op">=</span> <span class="fl">0.25</span>,</span>
-<span>  legend_title <span class="op">=</span> <span class="st">"z"</span>,</span>
-<span>  panel_width <span class="op">=</span> <span class="fl">720</span>,</span>
-<span>  panel_height <span class="op">=</span> <span class="fl">450</span>,</span>
-<span>  antialias <span class="op">=</span> <span class="fl">3</span></span>
+<span>  legend_title <span class="op">=</span> <span class="st">"z"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="figure">
-<img src="surface-figures_files/figure-html/show-four-views-1.-cpu-four-views.png" class="r-plt" alt="fsaverage5 inflated surfaces, lateral (top) and medial (bottom) views. Two-sided *z* with |*z*| &amp;lt; 1.5 not drawn; colour fades in over the next 0.25. The grey medial wall carries no colour, so the posterior cingulate cluster stops at the cortex mask." width="100%"><p class="caption">
-fsaverage5 inflated surfaces, lateral (top) and medial (bottom) views.
-Two-sided <em>z</em> with |<em>z</em>| &lt; 1.5 not drawn; colour fades
-in over the next 0.25. The grey medial wall carries no colour, so the
-posterior cingulate cluster stops at the cortex mask.
-</p>
-</div>
-<p>In an interactive session, <code>plot(figure)</code> draws the same
-figure on the current graphics device.</p>
-<p>The lateral and medial views differ because each panel rasterizes the
-visible triangles from its own camera. Internal sulcal occlusion edges
-are not drawn as outlines; <code>outer_contour = TRUE</code> marks only
-cortex touching background that is connected to the image exterior.</p>
+<p>Values between -1.5 and 1.5 are not coloured. <code>alpha_ramp</code>
+fades colour in just above the threshold, over 0.25 here, so that
+cluster edges look smooth; the colour key shows the same fade.</p>
+<p>Draw the figure on the current graphics device, or save it:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">figure</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/write_surface_figure.html">write_surface_figure</a></span><span class="op">(</span><span class="va">figure</span>, <span class="st">"figure-1.png"</span><span class="op">)</span></span></code></pre></div>
+<p><code>panel_width</code> and <code>panel_height</code> set the size
+of each view in pixels. For one-sided maps, use
+<code>tail = "positive"</code> or <code>tail = "negative"</code>. Views
+can also be <code>"dorsal"</code> and <code>"ventral"</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="where-do-the-medial-wall-and-cortex-mask-enter">Where do the medial wall and cortex mask enter?<a class="anchor" aria-label="anchor" href="#where-do-the-medial-wall-and-cortex-mask-enter"></a>
+<h2 id="how-do-you-draw-one-view-or-your-own-layout">How do you draw one view, or your own layout?<a class="anchor" aria-label="anchor" href="#how-do-you-draw-one-view-or-your-own-layout"></a>
 </h2>
-<p>A real cortex mask is a separate domain object, not a consequence of
-parcel value zero. Pass one logical value per vertex. Triangles touching
-a masked vertex never receive overlay colour. <code>medial_wall</code>
-then controls whether the excluded domain is quietly shaded, masked out,
-or outlined.</p>
-<p>The panels below repeat the left medial view with each policy, using
-the <code>cortex</code> mask from above. The posterior cingulate cluster
-runs up to the wall; triangles that touch the wall receive no overlay
-colour under any policy, so the cluster stops at the cortical
-boundary.</p>
+<p><code><a href="../reference/render_surface_rgba.html">render_surface_rgba()</a></code> draws a single view, and
+<code><a href="../reference/surface_panels.html">surface_panels()</a></code> arranges one or more of them in a row with
+a colour key:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">lateral</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/render_surface_rgba.html">render_surface_rgba</a></span><span class="op">(</span></span>
+<span>  <span class="va">inflated</span><span class="op">$</span><span class="va">lh</span>,</span>
+<span>  vertex_values <span class="op">=</span> <span class="va">z</span><span class="op">$</span><span class="va">lh</span>,</span>
+<span>  anatomy_metric <span class="op">=</span> <span class="va">sulc</span><span class="op">$</span><span class="va">lh</span>,</span>
+<span>  cortex_mask <span class="op">=</span> <span class="va">cortex</span><span class="op">$</span><span class="va">lh</span>,</span>
+<span>  camera <span class="op">=</span> <span class="st">"lateral"</span>,</span>
+<span>  threshold <span class="op">=</span> <span class="fl">1.5</span>,</span>
+<span>  limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  alpha_ramp <span class="op">=</span> <span class="fl">0.25</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/surface_panels.html">surface_panels</a></span><span class="op">(</span><span class="va">lateral</span>, labels <span class="op">=</span> <span class="cn">NULL</span>, legend_title <span class="op">=</span> <span class="st">"z"</span><span class="op">)</span></span></code></pre></div>
+<div class="figure" style="text-align: center">
+<img src="surface-figures_files/figure-html/render-one-view-1.png" class="r-plt" alt="Lateral view of the inflated left hemisphere with red parietal and frontal clusters, a blue temporal cluster and a colour key from -4 to 4." width="85%"><p class="caption">
+Left hemisphere, lateral view. |<em>z</em>| &lt; 1.5 is not coloured.
+</p>
+</div>
+<p><code><a href="../reference/write_surface_rgba.html">write_surface_rgba()</a></code> saves a single view without a
+key.</p>
+</div>
+<div class="section level2">
+<h2 id="how-are-values-turned-into-colours">How are values turned into colours?<a class="anchor" aria-label="anchor" href="#how-are-values-turned-into-colours"></a>
+</h2>
+<p>Values are interpolated across each triangle first, and the threshold
+and palette are applied afterwards. The edge of a cluster can therefore
+cross a triangle instead of following the mesh. Coarse meshes are
+subdivided for drawing, which leaves the original vertex values
+unchanged; turn this off with <code>subdivide = FALSE</code>.</p>
+<p>Lighting shows the shape of the cortex, with only a small effect on
+the colours of the map. A thin grey line outlines the brain against the
+background. <code>lighting = FALSE</code> and
+<code>outer_contour = FALSE</code> turn these off.</p>
+<p>By default each view is seen exactly side-on, from above and so on.
+<code>camera_mode = "presentation"</code> tilts it slightly.</p>
+</div>
+<div class="section level2">
+<h2 id="how-do-you-treat-the-medial-wall">How do you treat the medial wall?<a class="anchor" aria-label="anchor" href="#how-do-you-treat-the-medial-wall"></a>
+</h2>
+<p>The medial wall is not cortex, so it should never carry a statistic.
+Triangles that touch a vertex outside <code>cortex_mask</code> are not
+coloured. In the medial view above, the posterior cingulate cluster
+stops at that boundary.</p>
+<p><code>medial_wall</code> controls how the wall itself is drawn:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">policies</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shade"</span>, <span class="st">"mask"</span>, <span class="st">"outline"</span><span class="op">)</span></span>
-<span><span class="va">medial_panels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">policies</span>, <span class="kw">function</span><span class="op">(</span><span class="va">policy</span><span class="op">)</span> <span class="op">{</span></span>
+<code class="sourceCode R"><span><span class="va">settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shade"</span>, <span class="st">"mask"</span>, <span class="st">"outline"</span><span class="op">)</span></span>
+<span><span class="va">medial</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">settings</span>, <span class="kw">function</span><span class="op">(</span><span class="va">setting</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/render_surface_rgba.html">render_surface_rgba</a></span><span class="op">(</span></span>
-<span>    <span class="va">inflated</span><span class="op">$</span><span class="va">lh</span>, <span class="va">stat_lh</span>, anatomy_metric <span class="op">=</span> <span class="va">sulc</span><span class="op">$</span><span class="va">lh</span>,</span>
+<span>    <span class="va">inflated</span><span class="op">$</span><span class="va">lh</span>, <span class="va">z</span><span class="op">$</span><span class="va">lh</span>, anatomy_metric <span class="op">=</span> <span class="va">sulc</span><span class="op">$</span><span class="va">lh</span>,</span>
 <span>    camera <span class="op">=</span> <span class="st">"medial"</span>, threshold <span class="op">=</span> <span class="fl">1.5</span>, limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">4</span>, <span class="fl">4</span><span class="op">)</span>,</span>
-<span>    cortex_mask <span class="op">=</span> <span class="va">cortex</span><span class="op">$</span><span class="va">lh</span>, medial_wall <span class="op">=</span> <span class="va">policy</span>,</span>
-<span>    width <span class="op">=</span> <span class="fl">480</span>, height <span class="op">=</span> <span class="fl">300</span>, antialias <span class="op">=</span> <span class="fl">3</span></span>
+<span>    cortex_mask <span class="op">=</span> <span class="va">cortex</span><span class="op">$</span><span class="va">lh</span>, medial_wall <span class="op">=</span> <span class="va">setting</span>,</span>
+<span>    width <span class="op">=</span> <span class="fl">480</span>, height <span class="op">=</span> <span class="fl">300</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/surface_panels.html">surface_panels</a></span><span class="op">(</span><span class="va">medial_panels</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'medial_wall = "%s"'</span>, <span class="va">policies</span><span class="op">)</span>,</span>
-<span>               legend_title <span class="op">=</span> <span class="st">"z"</span>, label_family <span class="op">=</span> <span class="st">"mono"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/surface_panels.html">surface_panels</a></span><span class="op">(</span><span class="va">medial</span>, labels <span class="op">=</span> <span class="va">settings</span>, legend_title <span class="op">=</span> <span class="st">"z"</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="surface-figures_files/figure-html/cortex-mask-panels-1.png" class="r-plt" alt="Left medial view of the same z map under the three medial_wall policies." width="100%"><p class="caption">
-Left medial view of the same z map under the three medial_wall policies.
+<img src="surface-figures_files/figure-html/cortex-mask-panels-1.png" class="r-plt" alt="Three medial views of the left hemisphere with a blue posterior cingulate cluster. The medial wall is grey in the first, cut out in the second and outlined in black in the third." width="100%"><p class="caption">
+Left medial view of the same map with each setting of medial_wall.
 </p>
 </div>
-<p>Atlas-aware callers such as <code>neuroatlas::plot_brain()</code> can
-resolve the mask and its provenance from an atlas annotation. At this
-low level, neurosurf requires the caller to supply the domain explicitly
-rather than guessing that an atlas label of zero always means medial
-wall.</p>
+<p>For an individual subject, FreeSurfer lists the cortical vertices in
+<code>lh.cortex.label</code> and <code>rh.cortex.label</code>. Its
+vertex numbers start at 0, so add 1 to make a mask:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">label</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.table</a></span><span class="op">(</span><span class="st">"lh.cortex.label"</span>, skip <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">mask</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nodes-methods.html">nodes</a></span><span class="op">(</span><span class="va">white_surface</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="op">(</span><span class="va">label</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<p>An atlas label of 0 is not a safe substitute, because some atlases
+also use it for unassigned cortex.</p>
 </div>
 <div class="section level2">
-<h2 id="how-should-a-volume-become-a-continuous-surface-field">How should a volume become a continuous surface field?<a class="anchor" aria-label="anchor" href="#how-should-a-volume-become-a-continuous-surface-field"></a>
+<h2 id="how-do-you-start-from-a-volume">How do you start from a volume?<a class="anchor" aria-label="anchor" href="#how-do-you-start-from-a-volume"></a>
 </h2>
-<p>For a continuous image, use explicit trilinear sampling through the
-cortical ribbon. Interpolation, aggregation across depth, and tangential
-smoothing are separate choices. The following call samples five depths,
-averages them, and applies no surface smoothing. It needs your own
-subject’s <code>white_surface</code>, <code>pial_surface</code> and
-<code>statistic_volume</code>, so it is not run here:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p><code><a href="../reference/vol_to_surf.html">vol_to_surf()</a></code> samples a volume between the white and
+pial surfaces. This call interpolates at five depths and averages them,
+without smoothing. It needs your own subject’s surfaces and image, so it
+is not run here:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mapped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/vol_to_surf.html">vol_to_surf</a></span><span class="op">(</span></span>
 <span>  <span class="va">white_surface</span>,</span>
 <span>  <span class="va">pial_surface</span>,</span>
 <span>  <span class="va">statistic_volume</span>,</span>
-<span>  fun <span class="op">=</span> <span class="st">"avg"</span>,</span>
 <span>  sampling <span class="op">=</span> <span class="st">"thickness"</span>,</span>
 <span>  interpolation <span class="op">=</span> <span class="st">"linear"</span>,</span>
 <span>  depth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.9</span>, length.out <span class="op">=</span> <span class="fl">5</span><span class="op">)</span>,</span>
 <span>  aggregate <span class="op">=</span> <span class="st">"mean"</span>,</span>
-<span>  surface_smooth_fwhm <span class="op">=</span> <span class="fl">0</span></span>
+<span>  surface_smooth_fwhm <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  fill <span class="op">=</span> <span class="cn">NA</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Use <code>interpolation = "nearest"</code> for discrete nearest-voxel
-sampling. The historical Gaussian KNN behaviour remains available as
-<code>interpolation = "legacy"</code>. Categorical
-<code>aggregate = "mode"</code> is intentionally incompatible with
-linear interpolation.</p>
+<p>Vertices that the image does not cover get the value of
+<code>fill</code>. The default is 0, which later analyses would treat as
+data; <code>NA</code> marks them as missing.</p>
+<p>Set <code>surface_smooth_fwhm</code> to smooth along the surface, in
+mm. For label volumes, use <code>interpolation = "nearest"</code> with
+<code>aggregate = "mode"</code>, so that labels are never averaged.</p>
 </div>
 <div class="section level2">
 <h2 id="which-function-draws-what-you-need">Which function draws what you need?<a class="anchor" aria-label="anchor" href="#which-function-draws-what-you-need"></a>
 </h2>
-<p>Start from the output you want:</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -296,21 +280,21 @@ linear interpolation.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>A finished static figure: views by hemispheres, one colour bar</td>
+<td>A finished static figure with several views and one colour key</td>
 <td>
 <code><a href="../reference/surface_figure.html">surface_figure()</a></code>, then
 <code><a href="../reference/write_surface_figure.html">write_surface_figure()</a></code>
 </td>
 </tr>
 <tr class="even">
-<td>One panel, or a custom layout you compose yourself</td>
+<td>One view, or a layout of your own</td>
 <td>
-<code><a href="../reference/render_surface_rgba.html">render_surface_rgba()</a></code>, then
-<code><a href="../reference/write_surface_rgba.html">write_surface_rgba()</a></code>
+<code><a href="../reference/render_surface_rgba.html">render_surface_rgba()</a></code> and
+<code><a href="../reference/surface_panels.html">surface_panels()</a></code>
 </td>
 </tr>
 <tr class="odd">
-<td>To rotate and inspect a map on your desktop during analysis</td>
+<td>To rotate a map on your desktop during analysis</td>
 <td><code><a href="../reference/view_surface.html">view_surface()</a></code></td>
 </tr>
 <tr class="even">
@@ -322,33 +306,24 @@ linear interpolation.</p>
 </tr>
 </tbody>
 </table>
-<p>The first two run headlessly and deterministically; the last two are
-interactive sessions.</p>
-<p>Two companion packages build on the same renderer, so their pixels
-agree with the figures here: <code>neuroatlas::plot_brain()</code> adds
-atlas-derived masks, labels, and orientation marks, and
-<code>neuromosaic::surf_montage()</code> starts from a statistic volume
-rather than vertex values. Atlas outlines belong in figures about the
-atlas; the default continuous-statistic view omits them.</p>
+<p>Two companion packages use the same renderer.
+<code>neuroatlas::plot_brain()</code> adds atlas masks, labels and
+orientation marks, and <code>neuromosaic::surf_montage()</code> starts
+from a statistic volume.</p>
 </div>
 <div class="section level2">
 <h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
 </h2>
 <ul>
-<li>the <a href="https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html">Displaying
-surfaces with RGL</a> article covers lower-level RGL rendering and local
-snapshots.</li>
 <li>
 <code><a href="../articles/interactive-surfaces.html">vignette("interactive-surfaces")</a></code> builds interactive
-bilateral report widgets with <code><a href="../reference/surfwidget-methods.html">surfwidget()</a></code>.</li>
+viewers with <code><a href="../reference/surfwidget-methods.html">surfwidget()</a></code>.</li>
 <li>
-<code><a href="../articles/introduction-to-neurosurf.html">vignette("introduction-to-neurosurf")</a></code> introduces
-<code>SurfaceGeometry</code>, <code>NeuroSurface</code>, and related
-data structures.</li>
+<a href="https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html">Displaying
+surfaces with RGL</a> explores surfaces from an R session.</li>
 <li>
-<code><a href="../reference/surface_figure.html">?surface_figure</a></code>, <code><a href="../reference/render_surface_rgba.html">?render_surface_rgba</a></code>,
-<code><a href="../reference/surface_threshold_segments.html">?surface_threshold_segments</a></code>, and <code><a href="../reference/vol_to_surf.html">?vol_to_surf</a></code>
-document the complete computational contracts.</li>
+<code><a href="../reference/surface_figure.html">?surface_figure</a></code>, <code><a href="../reference/render_surface_rgba.html">?render_surface_rgba</a></code> and
+<code><a href="../reference/vol_to_surf.html">?vol_to_surf</a></code> list every option.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
