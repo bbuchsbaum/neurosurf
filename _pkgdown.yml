@@ -52,6 +52,7 @@ articles:
   navbar: ~
   contents:
   - introduction-to-neurosurf
+  - analysing-surfaces
   - surface-figures
   - interactive-surfaces
   - articles/displaying-surfaces

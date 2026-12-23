@@ -245,6 +245,8 @@ uses:
 
 ## Next steps
 
+- `vignette("analysing-surfaces")` smooths, tests and clusters maps, and runs a
+  searchlight.
 - `vignette("surface-figures")` makes static figures for papers.
 - `vignette("interactive-surfaces")` puts interactive viewers in reports and
   Shiny apps.
