@@ -141,6 +141,9 @@ smoothed <- apply(maps, 2, function(map) {
 })
 ```
 
+Leave vertices with missing values out of `indices` too. An `NA` in the data
+makes every vertex within `sigma` of it `NA`.
+
 ```{r smooth-figure, fig.width=7.5, fig.height=3.2, fig.cap="One subject's map before and after smoothing. Values between -0.5 and 0.5 are not coloured.", fig.alt="Two lateral views of the left hemisphere. Before smoothing, red and blue speckles cover the cortex; after smoothing, only small scattered patches remain."}
 draw(list(original = maps[, 1], smoothed = smoothed[, 1]),
      threshold = 0.5, limits = c(-2, 2), title = "contrast")
@@ -179,9 +182,10 @@ id <- values(clusters$index)       # 0 below the cutoff
 sort(table(id[id > 0]), decreasing = TRUE)
 ```
 
-How large must a cluster be to count? If there were no effect, each subject's
-map would be as likely to have the opposite sign. Flipping signs at random
-therefore shows how large the biggest cluster gets by chance:
+How large must a cluster be to count? If there were no effect, and the noise
+were symmetric around zero, each subject's map would be as likely to have the
+opposite sign. Flipping signs at random therefore shows how large the biggest
+cluster gets by chance:
 
 ```{r permutation}
 largest_cluster <- function(maps) {
@@ -199,7 +203,14 @@ size_cutoff
 
 Fewer than 5% of the sign flips give a cluster of `r size_cutoff` or more
 vertices anywhere, so keeping only clusters of that size limits the chance of
-even one false cluster to about 5%. `cluster_threshold()` sets the rest to 0:
+even one false cluster to about 5%. That covers the one hemisphere searched
+here. For both, flip each subject's sign in the two hemispheres together and
+record the largest cluster in either.
+
+Sign flips suit one-sample and paired contrasts. To compare two groups, shuffle
+the group labels instead.
+
+`cluster_threshold()` sets the smaller clusters to 0:
 
 ```{r cluster-threshold}
 significant <- cluster_threshold(group, threshold = c(-cutoff, cutoff),
@@ -235,6 +246,9 @@ draw(list("all clusters" = values(group), "after cluster test" = values(signific
      threshold = cutoff, limits = c(-10, 10), title = "t")
 ```
 
+The coordinates are in fsaverage (MNI305) space, which differs from MNI152 by
+a few millimetres.
+
 The one cluster that survives is the real effect. It covers
 `r round(100 * mean(found[true_region]))`% of the true region and has
 `r sum(found)` vertices where the true region has `r sum(true_region)`, because
@@ -246,7 +260,8 @@ than chance. It does not say that every vertex in it has an effect.
 If you chose a region before looking at the data, you can test its mean
 without a search. `SurfaceDisk()` takes every vertex within a radius of a
 point. Given a `NeuroSurfaceVector`, it returns the data there, one row per
-subject:
+subject. Unlike `NeuroSurface()`, `NeuroSurfaceVector()` needs a row for every
+vertex of the mesh, so the maps go into a larger matrix first:
 
 ```{r region}
 all_vertices <- matrix(0, length(nodes(white)), n_subjects)
@@ -334,8 +349,12 @@ just outside it still contains informative vertices.
 
 `distance_type = "geodesic"` measures along the surface. The default,
 `"euclidean"`, measures through space and can join the two banks of a sulcus.
-To test an accuracy map, repeat the search with the condition labels shuffled
-within runs, and compare as for clusters above.
+
+To test this subject's map, repeat the search many times with the condition
+labels shuffled within runs. Each time, record the largest cluster above a
+fixed accuracy, with `conn_comp(map, threshold = c(-Inf, cutoff))`. This assumes
+that the trials within a run are exchangeable. A group study needs a
+group-level test instead.
 
 ## Next steps
 
