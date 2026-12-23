@@ -302,6 +302,8 @@ Three classes extend `NeuroSurface` with display settings, which
 
 ## Next steps
 
+- [`vignette("analysing-surfaces")`](https://bbuchsbaum.github.io/neurosurf/articles/analysing-surfaces.md)
+  smooths, tests and clusters maps, and runs a searchlight.
 - [`vignette("surface-figures")`](https://bbuchsbaum.github.io/neurosurf/articles/surface-figures.md)
   makes static figures for papers.
 - [`vignette("interactive-surfaces")`](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.md)

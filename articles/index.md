@@ -4,6 +4,8 @@
 
 - [Introduction to neurosurf data
   structures](https://bbuchsbaum.github.io/neurosurf/articles/introduction-to-neurosurf.md):
+- [Analysing data on the
+  surface](https://bbuchsbaum.github.io/neurosurf/articles/analysing-surfaces.md):
 - [Publication-quality surface
   figures](https://bbuchsbaum.github.io/neurosurf/articles/surface-figures.md):
 - [Interactive surface viewers for reports and
