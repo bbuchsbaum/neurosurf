@@ -181,7 +181,7 @@ write_surface_figure(figure, "figure-1.png")
 
 `panel_width` and `panel_height` set the size of each view in pixels. For
 one-sided maps, use `tail = "positive"` or `tail = "negative"`. Views can also
-be `"dorsal"`, `"ventral"`, `"anterior"` and `"posterior"`.
+be `"dorsal"` and `"ventral"`.
 
 ## How do you draw one view, or your own layout?
 
@@ -251,8 +251,16 @@ surface_panels(medial, labels = settings, legend_title = "z")
 ```
 
 For an individual subject, FreeSurfer lists the cortical vertices in
-`lh.cortex.label` and `rh.cortex.label`. An atlas label of 0 is not a safe
-substitute, because some atlases also use it for unassigned cortex.
+`lh.cortex.label` and `rh.cortex.label`. Its vertex numbers start at 0, so add
+1 to make a mask:
+
+```{r cortex-label, eval=FALSE}
+label <- read.table("lh.cortex.label", skip = 2)
+mask <- nodes(white_surface) %in% (label[[1]] + 1)
+```
+
+An atlas label of 0 is not a safe substitute, because some atlases also use it
+for unassigned cortex.
 
 ## How do you start from a volume?
 
@@ -269,9 +277,13 @@ mapped <- vol_to_surf(
   interpolation = "linear",
   depth = seq(0.1, 0.9, length.out = 5),
   aggregate = "mean",
-  surface_smooth_fwhm = 0
+  surface_smooth_fwhm = 0,
+  fill = NA
 )
 ```
+
+Vertices that the image does not cover get the value of `fill`. The default is
+0, which later analyses would treat as data; `NA` marks them as missing.
 
 Set `surface_smooth_fwhm` to smooth along the surface, in mm. For label
 volumes, use `interpolation = "nearest"` with `aggregate = "mode"`, so that
