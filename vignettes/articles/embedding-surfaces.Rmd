@@ -97,13 +97,17 @@ Write the scene with `self_contained = FALSE`. The folder holds the viewer
 write_surface_scene(scene, "surface-site", self_contained = FALSE)
 ```
 
-In your page, load the viewer and mount the manifest in an element. Here
-`manifest` is the object above as JSON:
+Copy the `<script type="application/json" id="surfview-manifest">` element from
+that `index.html` into your page, and keep the `.bin` files and the viewer
+beside the page. Then load the viewer and mount the manifest in an element:
 
 ```html
 <div id="brain" style="height: 420px"></div>
 <script src="./surfview.embed.iife.js"></script>
 <script>
+  const manifest = JSON.parse(
+    document.getElementById("surfview-manifest").textContent
+  );
   const viewer = surfview.mountSurfView(
     document.getElementById("brain"),
     manifest,
@@ -125,7 +129,8 @@ In your page, load the viewer and mount the manifest in an element. Here
 
 A scene with two hemispheres needs `bilateralGroup`, which says which surface
 is which; without it the viewer does not start. `surfwidget()` and
-`write_surface_scene()` add it for you.
+`write_surface_scene()` add it for you. The page has to be on a web server,
+because browsers do not load the `.bin` files from disk.
 
 ## How do you control it?
 

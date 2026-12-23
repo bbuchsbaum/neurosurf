@@ -245,13 +245,13 @@ surface_panels(image, labels = NULL, legend_title = "z",
 |---|---|
 | `preset = "report"` | Soft greys on a light grey panel, for reading on screen |
 | `preset = "paper-light"` | A white background and stronger folds, for print |
-| `mode = "report"` | The toolbar shown above, a fixed starting view, and the fallback text in print |
+| `mode = "report"` | The toolbar shown above, and a fixed starting view |
 | `mode = "viewer"` | A brain to rotate, without a toolbar |
 
 ## How do you save a viewer as a web page?
 
 `write_surface_scene()` writes the scene as a page that works without R and
-without a network connection:
+loads nothing from other websites:
 
 ```{r write-reports, eval=FALSE}
 # One file to send to a colleague
@@ -260,6 +260,9 @@ write_surface_scene(scene, "surface-report", self_contained = TRUE)
 # A folder for a website: index.html, the viewer and the data
 write_surface_scene(scene, "surface-site", self_contained = FALSE)
 ```
+
+The single file opens straight from disk. The folder has to be on a web
+server; opened from disk, its page shows only the fallback text.
 
 ```{r validate-report-writers, include=FALSE}
 adjacent_dir <- tempfile("neurosurf-adjacent-")
@@ -334,9 +337,9 @@ shinyApp(ui, server)
 ```
 
 `irange`, `colorMap`, `alpha` and `vertexColors` can be changed in the same
-way. An update sent before the viewer has been drawn is lost, which is why the
-starting threshold is set in the widget and `ignoreInit = TRUE` skips the first
-one.
+way. An update sent before Shiny has put the widget on the page is lost, which
+is why the starting threshold is set in the widget and `ignoreInit = TRUE` skips
+the first one.
 
 ## Next steps
 

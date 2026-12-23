@@ -198,10 +198,22 @@ c(written = values(some)[1],
 Node numbers in AFNI files start at 0 and in R at 1. `write_surf_data()` and
 `read_surf()` convert between them.
 
+`read_surf()` and `read_surf_data()` read values from AFNI `.1D.dset` and
+`.niml.dset` files. For other formats, read the values with another package and
+pass them to `NeuroSurface()`. For a GIFTI map, for example:
+
+```{r gifti-values, eval=FALSE}
+map <- gifti::readgii("lh.func.gii")
+NeuroSurface(lh, indices = nodes(lh), data = as.numeric(map$data[[1]]))
+```
+
+`as_surface_vector()` converts CIFTI data.
+
 ## `NeuroSurfaceVector`: several values per vertex
 
-A `NeuroSurfaceVector` holds a matrix with one row per vertex and one column
-per measurement, for example time points, subjects or contrasts. Here the
+A `NeuroSurfaceVector` holds a matrix with one row for every vertex of the mesh
+and one column per measurement, for example time points, subjects or contrasts.
+If only some vertices have data, `indices` says which rows hold it. Here the
 three columns are the vertex coordinates:
 
 ```{r create-neurosurfacevector}
