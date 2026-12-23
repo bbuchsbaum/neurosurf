@@ -81,6 +81,9 @@ result that depended on them.
 * `surfwidget()` rejects unknown arguments. Numeric operands of surface
   arithmetic must be single values or match the data.
 
+* Printed summaries of surface data line up, and name the hemisphere as
+  `left` or `right`.
+
 * `map_values()` accepts named lists, `[` on a `NeuroSurfaceVector` honours
   `drop`, and `view_surface()` accepts a camera matrix as `viewpoint`.
 

@@ -656,6 +656,22 @@ VertexColoredNeuroSurface <- function(geometry, indices, colors, data = NULL) {
 }
 
 
+# Print labelled values with the values in one column.
+#' @noRd
+.ns_show_rows <- function(rows, label_style, value_style) {
+  gap <- strrep(" ", max(nchar(names(rows))) + 1L - nchar(names(rows)))
+  cat(paste0("  ", label_style(names(rows)), gap, value_style(rows), "\n"),
+      sep = "")
+}
+
+# Hemisphere codes as words; anything else is shown as it is.
+#' @noRd
+.ns_hemi_text <- function(hemi) {
+  if (!length(hemi) || is.na(hemi[1L])) return("unknown")
+  switch(tolower(hemi[1L]), lh = , l = , left = "left",
+         rh = , r = , right = "right", hemi[1L])
+}
+
 #' @rdname show-methods
 #' @export
 #' @importFrom crayon bold blue green red yellow style silver bgBlue white
@@ -680,15 +696,19 @@ setMethod(f="show", signature=signature("NeuroSurfaceVector"),
             cat(header(" NeuroSurfaceVector "), "\n\n")
 
             cat(title("  Geometry & Data Mapping:"), "\n")
-            cat("  ", subtitle("Hemisphere:"), "         ", highlight(object@geometry@hemi), "\n", sep="")
-            cat("  ", subtitle("Total Vertices:"), "   ", highlight(format(num_geom_verts, big.mark=",")), "\n", sep="")
-            cat("  ", subtitle("Vertices w/ Data:"), "", highlight(format(num_data_indices, big.mark=",")), "\n", sep="")
+            .ns_show_rows(c(
+              "Hemisphere:" = .ns_hemi_text(object@geometry@hemi),
+              "Total Vertices:" = format(num_geom_verts, big.mark=","),
+              "Vertices w/ Data:" = format(num_data_indices, big.mark=",")
+            ), subtitle, highlight)
             cat("\n")
 
             cat(title("  Data Matrix Information:"), "\n")
-            cat("  ", subtitle("Number of Vectors:"), "", highlight(num_cols), "\n", sep="")
-            cat("  ", subtitle("Data Dimensions:"), "  ", highlight(paste0("[", data_dims[1], " rows x ", data_dims[2], " cols]")), "\n", sep="")
-            cat("  ", subtitle("Matrix Class:"), "     ", highlight(class(object@data)[1]), "\n", sep="")
+            .ns_show_rows(c(
+              "Number of Vectors:" = num_cols,
+              "Data Dimensions:" = paste0("[", data_dims[1], " rows x ", data_dims[2], " cols]"),
+              "Matrix Class:" = class(object@data)[1]
+            ), subtitle, highlight)
             cat("\n")
           })
 
@@ -714,18 +734,22 @@ setMethod(f="show", signature=signature("NeuroSurface"),
             cat(header(" NeuroSurface "), "\n\n")
 
             cat(title("  Geometry & Data Mapping:"), "\n")
-            cat("  ", subtitle("Hemisphere:"), "         ", highlight(object@geometry@hemi), "\n", sep="")
-            cat("  ", subtitle("Total Vertices:"), "   ", highlight(format(num_geom_verts, big.mark=",")), "\n", sep="")
-            cat("  ", subtitle("Vertices w/ Data:"), "", highlight(format(num_data_indices, big.mark=",")), "\n", sep="")
+            .ns_show_rows(c(
+              "Hemisphere:" = .ns_hemi_text(object@geometry@hemi),
+              "Total Vertices:" = format(num_geom_verts, big.mark=","),
+              "Vertices w/ Data:" = format(num_data_indices, big.mark=",")
+            ), subtitle, highlight)
             cat("\n")
 
             cat(title("  Data Summary:"), "\n")
             if (num_data_indices > 0) {
                 data_summary <- summary(object@data)
-                cat("  ", subtitle("Min:"), "    ", highlight(format(data_summary[["Min."]], digits=4)), "\n", sep="")
-                cat("  ", subtitle("Median:"), "", highlight(format(data_summary[["Median"]], digits=4)), "\n", sep="")
-                cat("  ", subtitle("Mean:"), "  ", highlight(format(data_summary[["Mean"]], digits=4)), "\n", sep="")
-                cat("  ", subtitle("Max:"), "    ", highlight(format(data_summary[["Max."]], digits=4)), "\n", sep="")
+                .ns_show_rows(c(
+                  "Min:" = format(data_summary[["Min."]], digits=4),
+                  "Median:" = format(data_summary[["Median"]], digits=4),
+                  "Mean:" = format(data_summary[["Mean"]], digits=4),
+                  "Max:" = format(data_summary[["Max."]], digits=4)
+                ), subtitle, highlight)
             } else {
                 cat("   ", normal("(No data values to summarize)"), "\n")
             }

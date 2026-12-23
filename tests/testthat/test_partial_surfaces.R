@@ -71,6 +71,23 @@ test_that("show() summarises the data of a partial NeuroSurface", {
   expect_match(out, "Max: *80")
 })
 
+test_that("show() aligns its values and names the hemisphere", {
+  plain <- function(x) gsub("\033\\[[0-9;]*m", "", capture.output(show(x)))
+  geom <- islands()
+  geom@hemi <- "rh"
+  for (x in list(NeuroSurface(geom, 1:9, 1:9 + 0),
+                 NeuroSurfaceVector(geom, 1:9, matrix(1:18 + 0, 9)))) {
+    out <- plain(x)
+    rows <- grep("Hemisphere:|Vertices", out, value = TRUE)
+    expect_length(rows, 3)
+    # Every value starts in the same column, after at least one space.
+    expect_length(unique(regexpr("[^ ]+$", rows)), 1)
+    expect_match(rows[1], "Hemisphere: +right$")
+    expect_match(rows[3], "Vertices w/ Data: +9$")
+  }
+  expect_true(any(grepl("Hemisphere: +right$", plain(geom))))
+})
+
 test_that("[ on a NeuroSurfaceVector honours drop", {
   mat <- matrix(1:27 + 0, 9, 3)
   v <- NeuroSurfaceVector(islands(), 1:9, mat)
