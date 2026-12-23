@@ -12,3 +12,24 @@ html:not([data-bs-theme="dark"]) main .surfwidget-mount canvas {
 main .html-widget {
   margin-bottom: 1.2rem;
 }
+
+/* pkgdown inverts widgets in dark mode, which reverses their colour scales
+   and swaps the shading of sulci and gyri. Keep the true colours and give the
+   widgets a light panel, like the static figures. */
+[data-bs-theme="dark"] main .html-widget {
+  filter: none;
+  background: #fff;
+  color: #1f2933;
+  color-scheme: light;
+}
+
+/* RGL scenes have a fixed pixel size; on narrow screens, shrink them in
+   proportion so that the brain is not cropped. */
+main .figure,
+main .rglWebGL {
+  max-width: 100%;
+}
+main .rglWebGL {
+  height: auto !important;
+  aspect-ratio: 7 / 3.4;
+}

@@ -52,9 +52,10 @@ articles:
   navbar: ~
   contents:
   - introduction-to-neurosurf
-  - articles/displaying-surfaces
-  - interactive-surfaces
   - surface-figures
+  - interactive-surfaces
+  - articles/displaying-surfaces
+  - articles/embedding-surfaces
 template:
   package: albersdown
   bootstrap: 5.0

@@ -458,7 +458,7 @@ setMethod(f="show", signature=signature("SurfaceGeometry"),
             num_faces <- ncol(object@mesh$it)
 
             # Get hemisphere
-            hemi_text <- if (object@hemi == "lh") "left" else if (object@hemi == "rh") "right" else object@hemi
+            hemi_text <- .ns_hemi_text(object@hemi)
 
             # Calculate additional metrics
             ## Get unique edges

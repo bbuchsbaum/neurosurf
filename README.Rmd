@@ -141,8 +141,10 @@ Volumetric data structures come from
   geometry, vertex data and the core classes.
 - [Publication-quality surface figures](https://bbuchsbaum.github.io/neurosurf/articles/surface-figures.html):
   thresholds, colour keys, cortex masks and medial-wall policies.
-- [Bilateral interactive surface reports](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.html):
+- [Interactive surface viewers for reports and apps](https://bbuchsbaum.github.io/neurosurf/articles/interactive-surfaces.html):
   scenes, several maps, reference regions and offline reports.
+- [Embedding a surface viewer in a web page](https://bbuchsbaum.github.io/neurosurf/articles/embedding-surfaces.html):
+  the JavaScript interface.
 - [Displaying surfaces with rgl](https://bbuchsbaum.github.io/neurosurf/articles/displaying-surfaces.html):
   interactive exploration from an R session.
 
